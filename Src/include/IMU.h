@@ -14,8 +14,10 @@ class IMU{
         float gyroX, gyroY, gyroZ;
         float gyroXoffset, gyroYoffset, gyroZoffset;
 
-        float accCoef = 0.02f;
-        float gyroCoef = 0.98f;
+        //float accCoef  = 0.002f; //0.002f;
+        //float gyroCoef = 0.998f;// 0.998f;
+
+        float tau = 0.998f;
 
         unsigned long lastMpuUpdateTime;
 

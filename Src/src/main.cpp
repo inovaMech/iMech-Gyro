@@ -70,14 +70,24 @@ PIDController pid_lqr_u{ .P = 1, .I = 15, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_zeropoint{ .P = 0.002, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
 PIDController pid_roll_angle{ .P = 8, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };*/
 
-PIDController pid_angle{ .P = 50.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+/*PIDController pid_angle{ .P = 50.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_gyro{ .P = 4.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_distance{ .P = 0.3, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
 PIDController pid_speed{ .P = 0.51, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_angle{ .P = 1.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_yaw_gyro{ .P = 0.7, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_lqr_u{ .P = 1, .I = 30, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_zeropoint{ .P = 0.00003508771f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 }; // 
+PIDController pid_zeropoint{ .P = 0.00003508771f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
+PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };*/
+
+PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_gyro{ .P = 1.5, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_distance{ .P = 0.3, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
+PIDController pid_speed{ .P = 0.07, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_yaw_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_lqr_u{ .P = 1, .I = 30, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_zeropoint{ .P = 0.00003508771f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
 PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };
 
 /*PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
@@ -163,7 +173,7 @@ float gyro_control = 0;
 float speed_control = 0;
 float distance_control = 0;
 float LQR_u = 0;
-float angle_zeropoint = 0.9522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
+float angle_zeropoint = 1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
 float distance_zeropoint = -256.0;  //Wheel position shift zero offset \
  (-256 is an impossible displacement value, use it as a sign that it is not refreshed)
 
@@ -278,8 +288,8 @@ void setup() {
   motor2.PID_velocity.D = 0;
 
   // Motor driver setup
-  motor1.voltage_sensor_align = 6;
-  motor2.voltage_sensor_align = 6;
+  motor1.voltage_sensor_align = 7.5;
+  motor2.voltage_sensor_align = 7.5;
   driver1.voltage_power_supply = 8;
   driver2.voltage_power_supply = 8;
   driver1.init();
@@ -303,8 +313,8 @@ void setup() {
   motor2.init();
   motor2.initFOC();
 
-  rp.m1_direction = motor1.sensor_direction == CW?  -0.5 : 0.5;
-  rp.m2_direction = motor2.sensor_direction == CCW? -0.5 : 0.5;
+  rp.m1_direction = motor1.sensor_direction == CW?  -1.0 : 1.0;//-0.5 : 0.5;
+  rp.m2_direction = motor2.sensor_direction == CCW? -1.0 : 1.0;//-0.5 : 0.5;
 
   Serial.println("Motor1 direction:" + String(rp.m1_direction));
   Serial.println("Motor2 direction:" + String(rp.m2_direction));
@@ -473,7 +483,7 @@ void lqr_balance_loop() {
 
   //Calculate displacement control output
   distance_control = pid_distance(LQR_distance - distance_zeropoint);
-  speed_control = pid_speed(LQR_speed - 0.07 * lpf_joyy(wrobot.joyy));
+  speed_control = pid_speed(LQR_speed - 0.6 * lpf_joyy(wrobot.joyy));
 
   //Wheel lift detection
   robot_speed_last = robot_speed;  //Record two consecutive wheel speeds
@@ -684,7 +694,7 @@ void yaw_loop() {
   //YAW_output = 0.03*(YAW_Kp*YAW_angle_total + YAW_Kd*YAW_gyro);
   yaw_angle_addup();
 
-  YAW_angle_total += (wrobot.joyx * 0.01) * DEG2RAD;
+  YAW_angle_total += (wrobot.joyx * 0.03) * DEG2RAD;
   float yaw_angle_control = pid_yaw_angle(YAW_angle_total);
   float yaw_gyro_control = pid_yaw_gyro(YAW_gyro);
   YAW_output = yaw_angle_control + yaw_gyro_control;
