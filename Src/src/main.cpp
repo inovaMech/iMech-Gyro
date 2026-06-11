@@ -215,6 +215,19 @@ void user_function(char* cmd) {
   }
 }
 
+TaskHandle_t LegTaskHandle;
+
+  // A função que vai rodar infinitamente no Core 0
+  void legControlTask(void * pvParameters) {
+    for(;;) { // Loop infinito exclusivo desta tarefa
+      leg_loop(); 
+      
+      // vTaskDelay liberta o Core 0 para processar o Wi-Fi em background.
+      // 20 / portTICK_PERIOD_MS = Espera 20ms -> Corre a exatamente 50 Hz!
+      vTaskDelay(20 / portTICK_PERIOD_MS); 
+    }
+  }
+
 void setup() {
   Serial.begin(2000000);
   Serial2.begin(1000000);
@@ -233,6 +246,8 @@ void setup() {
   web_sockets_client_init();
 
   //xTaskCreatePinnedToCore(cpu0_task, "cpu0_task", 2048, NULL, 0, NULL, 0);
+
+  
 
   //Steering gear initialization
   //Steering gear effective stroke 450
@@ -320,7 +335,7 @@ void setup() {
   Serial.println("Motor2 direction:" + String(rp.m2_direction));
 
   // Setup pca9685
-  board.inicializarPCA9685();
+  board.inicializarPCA9685(21, 4);
   
   // Map motor to commander
   command.add('A', StabAngle, (char*) "pid angle");
@@ -337,7 +352,15 @@ void setup() {
   command.add('L', lpfRoll, (char*) "lpf roll");
   command.add('U', user_function, (char*) "user function");
 
-  leg_loop(); 
+  // leg_loop(); 
+  xTaskCreatePinnedToCore(
+    legControlTask,   /* Função da tarefa */
+    "LegTask",        /* Nome da tarefa (para debug) */
+    4096,             /* Tamanho da stack em bytes (4KB é seguro) */
+    NULL,             /* Parâmetros passados para a tarefa */
+    1,                /* Prioridade (1 é prioridade normal) */
+    &LegTaskHandle,   /* Handle da tarefa */
+    0);               /* Core onde vai rodar (0) */
 
   //command.add('M', Stabtest_zeropoint, "test_zeropoint");
   delay(500);
@@ -358,19 +381,17 @@ void loop() {
     //Serial.print("Angle y: ");
     //Serial.println(imu.getAngleY() * RAD2DEG);
 
-    static int leg_prescaler = 0;
+    /*static int leg_prescaler = 0;
     leg_prescaler++;
     if(leg_prescaler >= 4) {
       leg_loop(); 
       leg_prescaler = 0;
-    }
+    }*/
   }
 
   web_loop();  //Web data update
 
   imu.updateMPU();    //IMU data update
-
-  
 
   lqr_balance_loop();  //lqr self-balancing control
   yaw_loop();          //yaw axis steering control
@@ -476,14 +497,14 @@ void lqr_balance_loop() {
     wrobot_move_stop_flag = 0;
   }
 
-  if (abs(LQR_speed) > 15)  //Stop in place treatment when being pushed rapidly
+  if (abs(LQR_speed) > 8)  //Stop in place treatment when being pushed rapidly
   {
     distance_zeropoint = LQR_distance;  //Displacement zero reset
   }
 
   //Calculate displacement control output
   distance_control = pid_distance(LQR_distance - distance_zeropoint);
-  speed_control = pid_speed(LQR_speed - 0.6 * lpf_joyy(wrobot.joyy));
+  speed_control = pid_speed(LQR_speed - 0.06 * lpf_joyy(wrobot.joyy));
 
   //Wheel lift detection
   robot_speed_last = robot_speed;  //Record two consecutive wheel speeds
@@ -694,7 +715,7 @@ void yaw_loop() {
   //YAW_output = 0.03*(YAW_Kp*YAW_angle_total + YAW_Kd*YAW_gyro);
   yaw_angle_addup();
 
-  YAW_angle_total += (wrobot.joyx * 0.03) * DEG2RAD;
+  YAW_angle_total += -(wrobot.joyx * 0.006) * DEG2RAD;
   float yaw_angle_control = pid_yaw_angle(YAW_angle_total);
   float yaw_gyro_control = pid_yaw_gyro(YAW_gyro);
   YAW_output = yaw_angle_control + yaw_gyro_control;

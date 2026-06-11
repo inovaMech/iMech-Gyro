@@ -1,12 +1,12 @@
 #include <Arduino.h>
 #include <Servos.h>
 
-void Servos::inicializarPCA9685() {
+void Servos::inicializarPCA9685(int sda, int scl) {
   // 1. Configura os pinos do I2C
   memset(&bbi2c, 0, sizeof(bbi2c));
   bbi2c.bWire = 0; // 0 significa usar os pinos digitais (BitBang)
-  bbi2c.iSDA = 21; // Seu pino SDA
-  bbi2c.iSCL = 4;  // Seu pino SCL
+  bbi2c.iSDA = sda; // Seu pino SDA
+  bbi2c.iSCL = scl;  // Seu pino SCL
   I2CInit(&bbi2c, 100000); // Velocidade de 100kHz
 
   // 2. Configura o PCA9685 para servos (50Hz)

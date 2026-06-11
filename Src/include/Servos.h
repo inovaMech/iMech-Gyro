@@ -8,7 +8,7 @@ class Servos{
         BBI2C bbi2c; 
 
     public:
-        void inicializarPCA9685();
+        void inicializarPCA9685(int sda, int scl);
         void setPWM_Software(uint8_t servo_num, uint16_t pulse);
 };
 
