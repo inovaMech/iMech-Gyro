@@ -26,7 +26,7 @@
  
 //#include "cpu0_task.h"
 
-#define SERVOMIN 75
+#define SERVOMIN 90
 #define SERVOMAX 550
 
 /************Instance definition*************/
@@ -217,16 +217,16 @@ void user_function(char* cmd) {
 
 TaskHandle_t LegTaskHandle;
 
-  // A função que vai rodar infinitamente no Core 0
-  void legControlTask(void * pvParameters) {
-    for(;;) { // Loop infinito exclusivo desta tarefa
-      leg_loop(); 
-      
-      // vTaskDelay liberta o Core 0 para processar o Wi-Fi em background.
-      // 20 / portTICK_PERIOD_MS = Espera 20ms -> Corre a exatamente 50 Hz!
-      vTaskDelay(20 / portTICK_PERIOD_MS); 
-    }
+// A função que vai rodar infinitamente no Core 0
+void legControlTask(void * pvParameters) {
+  for(;;) { // Loop infinito exclusivo desta tarefa
+    leg_loop(); 
+    
+    // vTaskDelay liberta o Core 0 para processar o Wi-Fi em background.
+    // 20 / portTICK_PERIOD_MS = Espera 20ms -> Corre a exatamente 50 Hz!
+    vTaskDelay(20 / portTICK_PERIOD_MS); 
   }
+}
 
 void setup() {
   Serial.begin(2000000);
