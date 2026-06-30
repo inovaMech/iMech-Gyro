@@ -80,7 +80,7 @@ PIDController pid_lqr_u{ .P = 1, .I = 30, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_zeropoint{ .P = 0.00003508771f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
 PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };*/
 
-PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_angle{ .P = 15, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_gyro{ .P = 1.5, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_distance{ .P = 0.3, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
 PIDController pid_speed{ .P = 0.07, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
@@ -173,7 +173,7 @@ float gyro_control = 0;
 float speed_control = 0;
 float distance_control = 0;
 float LQR_u = 0;
-float angle_zeropoint = 1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
+float angle_zeropoint = 0.9522 * DEG2RAD;//1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
 float distance_zeropoint = -256.0;  //Wheel position shift zero offset \
  (-256 is an impossible displacement value, use it as a sign that it is not refreshed)
 
@@ -504,7 +504,7 @@ void lqr_balance_loop() {
 
   //Calculate displacement control output
   distance_control = pid_distance(LQR_distance - distance_zeropoint);
-  speed_control = pid_speed(LQR_speed - 0.06 * lpf_joyy(wrobot.joyy));
+  speed_control = pid_speed(LQR_speed - 0.11 * lpf_joyy(wrobot.joyy));
 
   //Wheel lift detection
   robot_speed_last = robot_speed;  //Record two consecutive wheel speeds
@@ -527,7 +527,7 @@ void lqr_balance_loop() {
   //Trigger conditions: No signal input from the remote control, \
     normal intervention of the wheel position movement control, \
     and not in the recovery period after jumping
-  if (abs(LQR_u) < 5 && wrobot.joyy == 0 && abs(distance_control) < 4 && (jump_flag == 0)) {
+  if (abs(LQR_u) < 7 && wrobot.joyy == 0 && abs(distance_control) < 4 && (jump_flag == 0)) {
 
     LQR_u = pid_lqr_u(LQR_u);  //Compensate for the nonlinearity of small torque
     angle_zeropoint -= pid_zeropoint(lpf_zeropoint(distance_control));  //Center of gravity adaptive
@@ -604,78 +604,6 @@ void leg_loop() {
   
   board.setPWM_Software(2, angleToPulse(180 + (right_leg_flex * dir_s2)));
   board.setPWM_Software(3, angleToPulse(0   + (right_leg_flex * dir_s3)));
-
-  /*// 1. O Pêndulo Lateral (Roll) - Evita que o robô caia de lado
-  // Convertendo radianos para graus para o pid_roll_angle (P=8) ter força real
-  float roll_angle_deg = (imu.getAngleX() + rp.offset_roll) * RAD2DEG;
-  leg_position_add = pid_roll_angle(lpf_roll(roll_angle_deg));
-
-  // 2. A Altura (Sit/Stand) baseado em pernas totalmente esticadas no topo
-  // O wrobot.height padrão em pé é ~70, e sentado é 32.
-  // Se a altura for máxima (ex: 72), a flexão é 0 (perna esticada).
-  // Se a altura cair para 32, a flexão aumenta para dobrar a perna.
-  float max_height = 72.0f; 
-  float flex_angle = (max_height - wrobot.height) * 1.0f; // 1 grau por unidade de altura
-  if (flex_angle < 0) flex_angle = 0; // Trava de segurança
-
-  // 3. Combinando a flexão de altura com a compensação do Roll
-  // Se o robô cair para a esquerda, leg_position_add fica positivo.
-  // Queremos que a perna esquerda estique (flexione MENOS) -> subtrai leg_position_add
-  // Queremos que a perna direita encolha (flexione MAIS) -> soma leg_position_add
-  float left_leg_flex  = flex_angle - leg_position_add;
-  float right_leg_flex = flex_angle + leg_position_add;
-
-  // 4. Limites de segurança para não forçar a estrutura mecânica (ex: máx 70 graus de dobra)
-  left_leg_flex  = constrain(left_leg_flex, 0, 70);
-  right_leg_flex = constrain(right_leg_flex, 0, 70);
-
-  // 5. Acionando os 4 Servos via PCA9685
-  // Como (0, 180, 180, 0) é esticada, a flexão afasta o servo desse ponto:
-
-  // PERNA ESQUERDA (Pinos 0 e 1)
-  board.setPWM_Software(0, angleToPulse(0   + left_leg_flex));
-  board.setPWM_Software(1, angleToPulse(180 - left_leg_flex));
-
-  // PERNA DIREITA (Pinos 2 e 3)
-  board.setPWM_Software(2, angleToPulse(180 - right_leg_flex));
-  board.setPWM_Software(3, angleToPulse(0   + right_leg_flex));
-
-  /*board.setPWM_Software(0, angleToPulse(0));
-  board.setPWM_Software(1, angleToPulse(180));
-  board.setPWM_Software(2, angleToPulse(180));
-  board.setPWM_Software(3, angleToPulse(0));*/
-
-  /*jump_loop();
-  if (jump_flag == 0)  //Not in a jumping state
-  {
-    static s16 last_Position[2];
-    //Adaptive control of the body height
-    ACC[0] = 5;
-    ACC[1] = 5;
-    Speed[0] = 150;
-    Speed[1] = 150;
-    float roll_angle = (float)mpu6050.getAngleX() + rp.offset_roll;
-    // leg_position_add += pid_roll_angle(roll_angle);
-    leg_position_add = pid_roll_angle(lpf_roll(roll_angle));  //test
-    Position[0] = 2048 + 8.4 * (wrobot.height - 32) - leg_position_add;
-    Position[1] = 2048 - 8.4 * (wrobot.height - 32) - leg_position_add;
-    if (Position[0] < 2110)
-      Position[0] = 2110;
-    else if (Position[0] > 2510)
-      Position[0] = 2510;
-    if (Position[1] < 1586)
-      Position[1] = 1586;
-    else if (Position[1] > 1986)
-      Position[1] = 1986;
-
-    if((last_Position[1] != Position[1])  || (last_Position[0] != Position[0]))
-    {
-      last_Position[0] = Position[0];
-      last_Position[1] = Position[1];
-      sms_sts.SyncWritePosEx(ID, 2, Position, Speed, ACC);
-    }
-    
-  }*/
 }
 
 //Jump control
