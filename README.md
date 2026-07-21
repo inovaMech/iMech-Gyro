@@ -1,4 +1,4 @@
-# NavBot-EN01 Wheeled_leg-Robot
+# iMech Gyro
 
 | Real Robot        |
 | ------------ |
