@@ -49,6 +49,7 @@ bool one_second_tick(void);
 bool ten_msec_tick(void);
 uint16_t angleToPulse(int ang);
 float mapFloat(float x, float in_min, float in_max, float out_min, float out_max);
+void sendToHead();
 
 //Electromotor instance
 BLDCMotor motor1 = BLDCMotor(7);
@@ -266,7 +267,6 @@ void setup() {
     websocket.begin();
     websocket.onEvent(webSocketEventCallback);
   }
-  
 
   web_sockets_client_init();
 
@@ -291,10 +291,13 @@ void setup() {
       Serial.println("Falha ao parear com o ESP32 do Rosto");
     } else {
       Serial.println("Pareamento ESP-NOW com o Rosto realizado com sucesso!");
+      sendToHead(5);
     }
   } else {
     Serial.println("Erro ao inicializar ESP-NOW");
   }
+
+
 
   //xTaskCreatePinnedToCore(cpu0_task, "cpu0_task", 2048, NULL, 0, NULL, 0);
 
@@ -385,8 +388,7 @@ void setup() {
   Serial.println("Motor1 direction:" + String(rp.m1_direction));
   Serial.println("Motor2 direction:" + String(rp.m2_direction));
 
-  // Setup pca9685
-  board.inicializarPCA9685(21, 4);
+  
   
   // Map motor to commander
   command.add('A', StabAngle, (char*) "pid angle");
@@ -402,8 +404,10 @@ void setup() {
   command.add('K', StabRollAngle, (char*) "pid roll angle");
   command.add('L', lpfRoll, (char*) "lpf roll");
   command.add('U', user_function, (char*) "user function");
-
-  // leg_loop(); 
+  
+  // Setup pca9685
+  board.inicializarPCA9685(21, 4);
+  leg_loop(); 
   //xTaskCreatePinnedToCore(
     //legControlTask,   /* Função da tarefa */
     //"LegTask",        /* Nome da tarefa (para debug) */
@@ -425,13 +429,7 @@ void loop() {
     static int ttss;
     //Serial.println(ttss++);
 
-    outgoing_to_face.battery_voltage = rp.battery_voltage;
-    outgoing_to_face.robot_angle = LQR_angle * RAD2DEG;
-    outgoing_to_face.status = rp.uncontrollable;
-    
-    esp_now_send(faceAddress, (uint8_t *) &outgoing_to_face, sizeof(outgoing_to_face));
-
-    
+    sendToHead(rp.uncontrollable);
   }
   if (ten_msec_tick()) {
     ble_loop();
@@ -738,6 +736,14 @@ void web_loop() {
   websocket.loop();
   web_sockets_client_loop();  // The websocket client continuously makes requests.
   rp.spinOnce();              //Update the control information returned by the web end
+}
+
+void sendToHead(int status) {
+  outgoing_to_face.battery_voltage = rp.battery_voltage;
+  outgoing_to_face.robot_angle = LQR_angle * RAD2DEG;
+  outgoing_to_face.status = status;
+
+  esp_now_send(faceAddress, (uint8_t *) &outgoing_to_face, sizeof(outgoing_to_face));
 }
 
 //The yaw axis Angle accumulation function
