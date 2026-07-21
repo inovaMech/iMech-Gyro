@@ -23,16 +23,18 @@
 #include "eeprom_util.h"
 #include "feedback_util.h"
 #include "web_socket_client_util.h"
+#include <esp_now.h>
  
 //#include "cpu0_task.h"
 
-#define SERVOMIN 90
+#define SERVOMIN 75
 #define SERVOMAX 550
 
 /************Instance definition*************/
 
 void lqr_balance_loop();
 void robot_sitdown();
+void head_loop();
 void leg_loop();
 void jump_loop();
 void yaw_loop();
@@ -46,6 +48,7 @@ void bat_led_blink();
 bool one_second_tick(void);
 bool ten_msec_tick(void);
 uint16_t angleToPulse(int ang);
+float mapFloat(float x, float in_min, float in_max, float out_min, float out_max);
 
 //Electromotor instance
 BLDCMotor motor1 = BLDCMotor(7);
@@ -80,14 +83,14 @@ PIDController pid_lqr_u{ .P = 1, .I = 30, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_zeropoint{ .P = 0.00003508771f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
 PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };*/
 
-PIDController pid_angle{ .P = 15, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_gyro{ .P = 1.5, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_gyro{ .P = 2.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_distance{ .P = 0.3, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
 PIDController pid_speed{ .P = 0.07, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_lqr_u{ .P = 1, .I = 30, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_zeropoint{ .P = 0.00003508771f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
+PIDController pid_lqr_u{ .P = 1, .I = 50, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_zeropoint{ .P = 0.00005f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
 PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };
 
 /*PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
@@ -215,10 +218,10 @@ void user_function(char* cmd) {
   }
 }
 
-TaskHandle_t LegTaskHandle;
+//TaskHandle_t LegTaskHandle;
 
 // A função que vai rodar infinitamente no Core 0
-void legControlTask(void * pvParameters) {
+/*void legControlTask(void * pvParameters) {
   for(;;) { // Loop infinito exclusivo desta tarefa
     leg_loop(); 
     
@@ -226,6 +229,28 @@ void legControlTask(void * pvParameters) {
     // 20 / portTICK_PERIOD_MS = Espera 20ms -> Corre a exatamente 50 Hz!
     vTaskDelay(20 / portTICK_PERIOD_MS); 
   }
+}*/
+
+uint8_t faceAddress[] = {0x84, 0x1F, 0xE8, 0x1A, 0xD0, 0x70};
+
+// O que enviamos para o OLED
+typedef struct struct_message_to_face {
+    float battery_voltage;
+    float robot_angle;
+    int status;
+} struct_message_to_face;
+
+// O que recebemos do Ultrassom
+typedef struct struct_message_to_brain {
+    int distance_cm;
+} struct_message_to_brain;
+
+struct_message_to_face outgoing_to_face;
+struct_message_to_brain incoming_from_face;
+
+// Função que é ativada automaticamente quando o ultrassom envia a distância
+void OnDataRecv(const uint8_t * mac, const uint8_t *incomingData, int len) {
+  memcpy(&incoming_from_face, incomingData, sizeof(incoming_from_face));
 }
 
 void setup() {
@@ -244,6 +269,32 @@ void setup() {
   
 
   web_sockets_client_init();
+
+  incoming_from_face.distance_cm = 999; // Começa assumindo caminho livre
+
+  if (esp_now_init() == ESP_OK) {
+    esp_now_register_recv_cb(OnDataRecv);
+    
+    esp_now_peer_info_t peerInfo;
+    
+    // 1. Limpa qualquer lixo de memória da variável (CRÍTICO)
+    memset(&peerInfo, 0, sizeof(peerInfo));
+    
+    memcpy(peerInfo.peer_addr, faceAddress, 6);
+    peerInfo.channel = 1; 
+    peerInfo.encrypt = false;
+    
+    // 2. Diz explicitamente ao ESP-NOW para usar a antena do Ponto de Acesso
+    peerInfo.ifidx = WIFI_IF_AP; 
+    
+    if (esp_now_add_peer(&peerInfo) != ESP_OK) {
+      Serial.println("Falha ao parear com o ESP32 do Rosto");
+    } else {
+      Serial.println("Pareamento ESP-NOW com o Rosto realizado com sucesso!");
+    }
+  } else {
+    Serial.println("Erro ao inicializar ESP-NOW");
+  }
 
   //xTaskCreatePinnedToCore(cpu0_task, "cpu0_task", 2048, NULL, 0, NULL, 0);
 
@@ -353,14 +404,14 @@ void setup() {
   command.add('U', user_function, (char*) "user function");
 
   // leg_loop(); 
-  xTaskCreatePinnedToCore(
-    legControlTask,   /* Função da tarefa */
-    "LegTask",        /* Nome da tarefa (para debug) */
-    4096,             /* Tamanho da stack em bytes (4KB é seguro) */
-    NULL,             /* Parâmetros passados para a tarefa */
-    1,                /* Prioridade (1 é prioridade normal) */
-    &LegTaskHandle,   /* Handle da tarefa */
-    0);               /* Core onde vai rodar (0) */
+  //xTaskCreatePinnedToCore(
+    //legControlTask,   /* Função da tarefa */
+    //"LegTask",        /* Nome da tarefa (para debug) */
+    //4096,             /* Tamanho da stack em bytes (4KB é seguro) */
+    //NULL,             /* Parâmetros passados para a tarefa */
+    //1,                /* Prioridade (1 é prioridade normal) */
+    //&LegTaskHandle,   /* Handle da tarefa */
+    //0);               /* Core onde vai rodar (0) */
 
   //command.add('M', Stabtest_zeropoint, "test_zeropoint");
   delay(500);
@@ -373,6 +424,14 @@ void loop() {
     wifi_loop();
     static int ttss;
     //Serial.println(ttss++);
+
+    outgoing_to_face.battery_voltage = rp.battery_voltage;
+    outgoing_to_face.robot_angle = LQR_angle * RAD2DEG;
+    outgoing_to_face.status = rp.uncontrollable;
+    
+    esp_now_send(faceAddress, (uint8_t *) &outgoing_to_face, sizeof(outgoing_to_face));
+
+    
   }
   if (ten_msec_tick()) {
     ble_loop();
@@ -381,15 +440,20 @@ void loop() {
     //Serial.print("Angle y: ");
     //Serial.println(imu.getAngleY() * RAD2DEG);
 
-    /*static int leg_prescaler = 0;
+    static int leg_prescaler = 0;
     leg_prescaler++;
     if(leg_prescaler >= 4) {
-      leg_loop(); 
+      leg_loop();
+      head_loop();
       leg_prescaler = 0;
-    }*/
+    }
   }
 
+ 
+
   web_loop();  //Web data update
+
+ 
 
   imu.updateMPU();    //IMU data update
 
@@ -436,7 +500,7 @@ void loop() {
     wrobot.joyx = 0;
     wrobot.joyy = 0;
     wrobot.roll = 0;
-    wrobot.height = 32;
+    wrobot.height = 5;
   }
 
   //Record the last remote control data
@@ -504,6 +568,15 @@ void lqr_balance_loop() {
 
   //Calculate displacement control output
   distance_control = pid_distance(LQR_distance - distance_zeropoint);
+
+  if (incoming_from_face.distance_cm > 0 && incoming_from_face.distance_cm <= 20) {
+      // Se o joystick estiver a mandar o robô ir para a FRENTE (> 0)
+      if (wrobot.joyy > 0) {
+          wrobot.joyy = 0; // Trava instantaneamente
+          distance_zeropoint = LQR_distance; // Corta o "elástico" para não dar tranco
+      }
+  }
+
   speed_control = pid_speed(LQR_speed - 0.11 * lpf_joyy(wrobot.joyy));
 
   //Wheel lift detection
@@ -568,9 +641,14 @@ void robot_sitdown()
     wrobot.joyx = 0;
     wrobot.joyy = 0;
     wrobot.roll = 0;
-    wrobot.height = 32;
+    wrobot.height = 5;
   }
 }
+
+void head_loop() {
+  board.setPWM_Software(4, angleToPulse(90 + wrobot.head));
+}
+
 //Leg movement control
 void leg_loop() {
 
@@ -579,8 +657,8 @@ void leg_loop() {
   leg_position_add = pid_roll_angle(lpf_roll(roll_angle_deg));
 
   // 2. Altura
-  float max_height = 72.0f; 
-  float flex_angle = (max_height - wrobot.height) * 1.2f; 
+  float max_height = 15; 
+  float flex_angle = (max_height - wrobot.height) * 4.0f; 
   if (flex_angle < 0) flex_angle = 0;
 
   // 3. Alvo final (Flexão + Equilíbrio Lateral)
@@ -596,14 +674,18 @@ void leg_loop() {
   // Se o servo 0 precisa de somar para dobrar, o servo 1 precisa de subtrair!
   int dir_s0 = 1;  // Para dobrar, vai em direção aos 90
   int dir_s1 = -1; // Para dobrar, desce do 180 em direção aos 90
-  int dir_s2 = -1; // Espelho do S1
-  int dir_s3 = 1;  // Espelho do S0
+  int dir_s2 = 1; // Espelho do S0
+  int dir_s3 = -1;  // Espelho do S1
 
   board.setPWM_Software(0, angleToPulse(0   + (left_leg_flex  * dir_s0)));
   board.setPWM_Software(1, angleToPulse(180 + (left_leg_flex  * dir_s1)));
   
-  board.setPWM_Software(2, angleToPulse(180 + (right_leg_flex * dir_s2)));
-  board.setPWM_Software(3, angleToPulse(0   + (right_leg_flex * dir_s3)));
+  board.setPWM_Software(2, angleToPulse(0 + (right_leg_flex * dir_s2)));
+  board.setPWM_Software(3, angleToPulse(180   + (right_leg_flex * dir_s3)));
+}
+
+float mapFloat(float x, float in_min, float in_max, float out_min, float out_max) {
+  return (x - in_min) * (out_max - out_min) / (in_max - in_min) + out_min;
 }
 
 //Jump control
