@@ -23,7 +23,8 @@
 #include "eeprom_util.h"
 #include "feedback_util.h"
 #include "web_socket_client_util.h"
- 
+#include <esp_now.h> 
+
 //#include "cpu0_task.h"
 
 #define SERVOMIN 90
@@ -228,6 +229,28 @@ void legControlTask(void * pvParameters) {
   }
 }
 
+uint8_t faceAddress[] = {0x84, 0x1F, 0xE8, 0x1A, 0xD0, 0x70};
+
+// O que enviamos para o OLED
+typedef struct struct_message_to_face {
+    float battery_voltage;
+    float robot_angle;
+    int status;
+} struct_message_to_face;
+
+// O que recebemos do Ultrassom
+typedef struct struct_message_to_brain {
+    int distance_cm;
+} struct_message_to_brain;
+
+struct_message_to_face outgoing_to_face;
+struct_message_to_brain incoming_from_face;
+
+// Função que é ativada automaticamente quando o ultrassom envia a distância
+void OnDataRecv(const uint8_t * mac, const uint8_t *incomingData, int len) {
+  memcpy(&incoming_from_face, incomingData, sizeof(incoming_from_face));
+}
+
 void setup() {
   Serial.begin(2000000);
   Serial2.begin(1000000);
@@ -244,6 +267,32 @@ void setup() {
   
 
   web_sockets_client_init();
+
+  incoming_from_face.distance_cm = 999; // Começa assumindo caminho livre
+
+  if (esp_now_init() == ESP_OK) {
+    esp_now_register_recv_cb(OnDataRecv);
+    
+    esp_now_peer_info_t peerInfo;
+    
+    // 1. Limpa qualquer lixo de memória da variável (CRÍTICO)
+    memset(&peerInfo, 0, sizeof(peerInfo));
+    
+    memcpy(peerInfo.peer_addr, faceAddress, 6);
+    peerInfo.channel = 1; 
+    peerInfo.encrypt = false;
+    
+    // 2. Diz explicitamente ao ESP-NOW para usar a antena do Ponto de Acesso
+    peerInfo.ifidx = WIFI_IF_AP; 
+    
+    if (esp_now_add_peer(&peerInfo) != ESP_OK) {
+      Serial.println("Falha ao parear com o ESP32 do Rosto");
+    } else {
+      Serial.println("Pareamento ESP-NOW com o Rosto realizado com sucesso!");
+    }
+  } else {
+    Serial.println("Erro ao inicializar ESP-NOW");
+  }
 
   //xTaskCreatePinnedToCore(cpu0_task, "cpu0_task", 2048, NULL, 0, NULL, 0);
 
@@ -373,6 +422,12 @@ void loop() {
     wifi_loop();
     static int ttss;
     //Serial.println(ttss++);
+
+    outgoing_to_face.battery_voltage = rp.battery_voltage;
+    outgoing_to_face.robot_angle = LQR_angle * RAD2DEG;
+    outgoing_to_face.status = rp.uncontrollable;
+    
+    esp_now_send(faceAddress, (uint8_t *) &outgoing_to_face, sizeof(outgoing_to_face));
   }
   if (ten_msec_tick()) {
     ble_loop();
@@ -596,14 +651,14 @@ void leg_loop() {
   // Se o servo 0 precisa de somar para dobrar, o servo 1 precisa de subtrair!
   int dir_s0 = 1;  // Para dobrar, vai em direção aos 90
   int dir_s1 = -1; // Para dobrar, desce do 180 em direção aos 90
-  int dir_s2 = -1; // Espelho do S1
-  int dir_s3 = 1;  // Espelho do S0
+  int dir_s2 = 1; // Espelho do S1
+  int dir_s3 = -1;  // Espelho do S0
 
   board.setPWM_Software(0, angleToPulse(0   + (left_leg_flex  * dir_s0)));
   board.setPWM_Software(1, angleToPulse(180 + (left_leg_flex  * dir_s1)));
   
-  board.setPWM_Software(2, angleToPulse(180 + (right_leg_flex * dir_s2)));
-  board.setPWM_Software(3, angleToPulse(0   + (right_leg_flex * dir_s3)));
+  board.setPWM_Software(2, angleToPulse(0 + (right_leg_flex * dir_s2)));
+  board.setPWM_Software(3, angleToPulse(180   + (right_leg_flex * dir_s3)));
 }
 
 //Jump control
