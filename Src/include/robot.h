@@ -12,6 +12,7 @@
 
 typedef struct {
   int height = 38;
+  int head = 0;
   int roll;
   int linear;
   int angular;
@@ -28,6 +29,7 @@ typedef struct {
 
 typedef struct {
   int height = 38;
+  int head = 0;
   int roll;
   int linear;
   int angular;

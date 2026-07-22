@@ -634,6 +634,9 @@ void RobotProtocol::parseBasic(StaticJsonDocument<300> &doc) {
   _now_buf[4] = height;
   wrobot.height = height;
 
+  int head = doc["head"];
+  wrobot.head = head;
+
   int roll = doc["roll"];
   rp.offset_roll = roll * DEG2RAD;
 

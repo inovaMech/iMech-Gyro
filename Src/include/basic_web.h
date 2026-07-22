@@ -273,8 +273,12 @@ const char basic_web[] PROGMEM = R"=====(
     </center>
     <div class="sliders">
         <div>
-            <input type="range" min="32" max="85" value="38" id="hSlider" oninput="setHeight()" />
-            <label class="sliderLabel" for="hSlider" id="hLabel">BaseHeight: 38mm</label>
+            <input type="range" min="5" max="15" value="5" id="hSlider" oninput="setHeight()" />
+            <label class="sliderLabel" for="hSlider" id="hLabel">BaseHeight: 5mm</label>
+        </div>
+        <div>
+            <input type="range" min="-90" max="90" value="0" id="headSlider" oninput="setHeadPosition()" />
+            <label class="sliderLabel" for="hSlider" id="headLabel">Head: 0°</label>
         </div>
         <div>
             <input type="range" min="-30" max="30" value="0" id="rollSlider" oninput="setroll()" />
@@ -305,6 +309,7 @@ const char basic_web[] PROGMEM = R"=====(
       
         var socket; // socket communication
         var g_roll=0; g_h=38; 
+        var g_head=0;
         var g_linear = 0; g_angular = 0; g_stable = 0; 
         var joyX = 0;
         var joyY = 0;
@@ -329,6 +334,14 @@ const char basic_web[] PROGMEM = R"=====(
             g_h = val;
             send_data();
         }    
+
+        function setHeadPosition() {
+            val = document.getElementById("headSlider").value;
+            val = parseInt(val);
+            document.getElementById("headLabel").innerHTML = "Head: " + val + "°";
+            g_head = val;
+            send_data();
+        }
        
         function setLinear() {
             val = document.getElementById("linearSlider").value;
@@ -350,7 +363,7 @@ const char basic_web[] PROGMEM = R"=====(
             var data = {'roll':g_roll,'height':g_h,
                         'linear':g_linear,'angular':g_angular,'stable':g_stable,
                         'mode':'basic','dir':"stop",
-                        'joy_y':joyY,'joy_x':joyX,};
+                        'joy_y':joyY,'joy_x':joyX,'head':g_head,};
             socket.send(JSON.stringify(data));
             // console.log(data);
         }
