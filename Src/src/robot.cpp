@@ -1,12 +1,9 @@
-
 #include "robot.h"
 #include <ArduinoJson.h>
 #include "wifi_robot.h"
 #include "eeprom_util.h"
-//#include "Servo_STS3032.h"
 #include "SPIFFS.h"
 #include <vector>
-#include "cpu0_task.h"
 #include "ble.h"
 #include "web_socket_client_util.h"
 #include <IMU.h>
@@ -638,7 +635,7 @@ void RobotProtocol::parseBasic(StaticJsonDocument<300> &doc) {
   wrobot.head = head;
 
   int roll = doc["roll"];
-  rp.offset_roll = roll * DEG2RAD;
+  rp.offset_roll = roll;
 
   if (roll >= 0) {
     _now_buf[5] = 0;

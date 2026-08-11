@@ -273,8 +273,8 @@ const char basic_web[] PROGMEM = R"=====(
     </center>
     <div class="sliders">
         <div>
-            <input type="range" min="5" max="15" value="5" id="hSlider" oninput="setHeight()" />
-            <label class="sliderLabel" for="hSlider" id="hLabel">BaseHeight: 5mm</label>
+            <input type="range" min="0" max="15" value="0" id="hSlider" oninput="setHeight()" />
+            <label class="sliderLabel" for="hSlider" id="hLabel">BaseHeight: 0mm</label>
         </div>
         <div>
             <input type="range" min="-90" max="90" value="0" id="headSlider" oninput="setHeadPosition()" />

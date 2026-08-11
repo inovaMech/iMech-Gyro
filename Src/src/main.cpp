@@ -1,12 +1,9 @@
 //Robot controlled header file
 #include <SimpleFOC.h>
 #include <Arduino.h>
-//#include <MPU6050_tockn.h>
-// #include "Servo_STS3032.h"
-//#include <MPU9250_asukiaaa.h>
 #include <IMU.h>
-//#include <BitBang_I2C.h>
-#include <Servos.h>
+#include <RobotServo.h>
+#include <RobotHead.h>
 
 //WiFi transmission header file
 #include <WebSocketsServer.h>
@@ -23,12 +20,8 @@
 #include "eeprom_util.h"
 #include "feedback_util.h"
 #include "web_socket_client_util.h"
-#include <esp_now.h>
-
+ 
 //#include "cpu0_task.h"
-
-#define SERVOMIN 75
-#define SERVOMAX 550
 
 /************Instance definition*************/
 
@@ -48,8 +41,6 @@ void bat_led_blink();
 bool one_second_tick(void);
 bool ten_msec_tick(void);
 uint16_t angleToPulse(int ang);
-float mapFloat(float x, float in_min, float in_max, float out_min, float out_max);
-void sendToHead();
 
 //Electromotor instance
 BLDCMotor motor1 = BLDCMotor(7);
@@ -64,26 +55,17 @@ MagneticSensorI2C sensor1 = MagneticSensorI2C(AS5600_I2C);
 MagneticSensorI2C sensor2 = MagneticSensorI2C(AS5600_I2C);
 
 //PID instance
-/*PIDController pid_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_gyro{ .P = 0.06, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_distance{ .P = 0.5, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_speed{ .P = 0.7, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_yaw_angle{ .P = 1.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_lqr_u{ .P = 1, .I = 15, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_zeropoint{ .P = 0.002, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
-PIDController pid_roll_angle{ .P = 8, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };*/
+// PIDController pid_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+// PIDController pid_gyro{ .P = 0.06, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+// PIDController pid_distance{ .P = 0.5, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+// PIDController pid_speed{ .P = 0.7, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+// PIDController pid_yaw_angle{ .P = 1.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+// PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+// PIDController pid_lqr_u{ .P = 1, .I = 15, .D = 0, .ramp = 100000, .limit = 8 };
+// PIDController pid_zeropoint{ .P = 0.002, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
+// PIDController pid_roll_angle{ .P = 3, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };
 
-/*PIDController pid_angle{ .P = 50.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_gyro{ .P = 4.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_distance{ .P = 0.3, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
-PIDController pid_speed{ .P = 0.51, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_yaw_angle{ .P = 1.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_lqr_u{ .P = 1, .I = 30, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_zeropoint{ .P = 0.00003508771f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
-PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };*/
-
+// ATUAL
 PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_gyro{ .P = 2.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_distance{ .P = 0.3, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
@@ -93,16 +75,6 @@ PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 
 PIDController pid_lqr_u{ .P = 1, .I = 50, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_zeropoint{ .P = 0.00005f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
 PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };
-
-/*PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_gyro{ .P = 2, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_distance{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_speed{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_yaw_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_yaw_gyro{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_lqr_u{ .P = 1, .I = 15, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_zeropoint{ .P = 0.002, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
-PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };*/
 
 //Low pass filter instance
 LowPassFilter lpf_joyy{ .Tf = 0.2 };
@@ -162,7 +134,8 @@ int joystick_value[2];
 IMU imu(&I2Ctwo);
 
 // PCA9685 instance
-Servos board;
+RobotServo controlServos;
+RobotHead head;
 
 /************parameter definition*************/
 #define pi 3.1415927
@@ -181,7 +154,6 @@ float angle_zeropoint = 0.9522 * DEG2RAD;//1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;
 float distance_zeropoint = -256.0;  //Wheel position shift zero offset \
  (-256 is an impossible displacement value, use it as a sign that it is not refreshed)
 
-
 //YAW axis control data
 float YAW_gyro = 0;
 float YAW_angle = 0;
@@ -189,12 +161,6 @@ float YAW_angle_last = 0;
 float YAW_angle_total = 0;
 float YAW_angle_zero_point = -10;
 float YAW_output = 0;
-
-//Leg steering gear control data
-/*byte ID[2];
-s16 Position[2];
-u16 Speed[2];
-byte ACC[2];*/
 
 //Logical processing flag bit
 float robot_speed = 0;          //Record the current wheel speed
@@ -219,62 +185,7 @@ void user_function(char* cmd) {
   }
 }
 
-//TaskHandle_t LegTaskHandle;
-
-// A função que vai rodar infinitamente no Core 0
-/*void legControlTask(void * pvParameters) {
-  for(;;) { // Loop infinito exclusivo desta tarefa
-    leg_loop(); 
-    
-    // vTaskDelay liberta o Core 0 para processar o Wi-Fi em background.
-    // 20 / portTICK_PERIOD_MS = Espera 20ms -> Corre a exatamente 50 Hz!
-    vTaskDelay(20 / portTICK_PERIOD_MS); 
-  }
-}*/
-
-uint8_t faceAddress[] = {0x84, 0x1F, 0xE8, 0x1A, 0xD0, 0x70};
-
-// O que enviamos para o OLED
-typedef struct struct_message_to_face {
-    float battery_voltage;
-    float robot_angle;
-    int status;
-} struct_message_to_face;
-
-// O que recebemos do Ultrassom
-typedef struct struct_message_to_brain {
-    int distance_cm;
-} struct_message_to_brain;
-
-struct_message_to_face outgoing_to_face;
-struct_message_to_brain incoming_from_face;
-
-// Função que é ativada automaticamente quando o ultrassom envia a distância
-void OnDataRecv(const uint8_t * mac, const uint8_t *incomingData, int len) {
-  memcpy(&incoming_from_face, incomingData, sizeof(incoming_from_face));
-}
-
-uint8_t faceAddress[] = {0x84, 0x1F, 0xE8, 0x1A, 0xD0, 0x70};
-
-// O que enviamos para o OLED
-typedef struct struct_message_to_face {
-    float battery_voltage;
-    float robot_angle;
-    int status;
-} struct_message_to_face;
-
-// O que recebemos do Ultrassom
-typedef struct struct_message_to_brain {
-    int distance_cm;
-} struct_message_to_brain;
-
-struct_message_to_face outgoing_to_face;
-struct_message_to_brain incoming_from_face;
-
-// Função que é ativada automaticamente quando o ultrassom envia a distância
-void OnDataRecv(const uint8_t * mac, const uint8_t *incomingData, int len) {
-  memcpy(&incoming_from_face, incomingData, sizeof(incoming_from_face));
-}
+int distance_cm;
 
 void setup() {
   Serial.begin(2000000);
@@ -292,26 +203,7 @@ void setup() {
 
   web_sockets_client_init();
 
-  //xTaskCreatePinnedToCore(cpu0_task, "cpu0_task", 2048, NULL, 0, NULL, 0);
-
-  
-
-  //Steering gear initialization
-  //Steering gear effective stroke 450
-  //Left-hand steering gear[2048+12+50,2048+12+450]
-  //Right-hand steering gear[2048-12-50,2048-12-450]
-  /*sms_sts.pSerial = &Serial2;
-  ID[0] = 1;
-  ID[1] = 2;
-  ACC[0] = 30;
-  ACC[1] = 30;
-  Speed[0] = 300;
-  Speed[1] = 300;
-  Position[0] = 2048;
-  Position[1] = 2048;*/
-  //The steering gear (ID1/ID2) runs to their respective positions at maximum speed V=2400 steps/SEC and \
-  acceleration A=50(50*100 steps/SEC ^2)
-  //sms_sts.SyncWritePosEx(ID, 2, Position, Speed, ACC);
+  distance_cm = 999;
 
   //Voltage detection
   adc_calibration_init();
@@ -327,6 +219,86 @@ void setup() {
   I2Ctwo.begin(23, 5, 400000UL);
   sensor1.init(&I2Cone);
   sensor2.init(&I2Ctwo);
+
+  // Setup pca9685
+  controlServos.begin(I2Cone);
+
+  byte erro, endereco;
+  int dispositivosEncontrados = 0;
+  // delay(5000);
+
+  // Serial.println("Escaneando barramento I2Cone...");
+
+  // // O barramento I2C suporta endereços de 1 a 127
+  // for(endereco = 1; endereco < 127; endereco++ ) {
+    
+  //   // Inicia a transmissão para o endereço atual usando o SEU objeto
+  //   I2Cone.beginTransmission(endereco);
+    
+  //   // Encerra a transmissão e captura o código de retorno
+  //   erro = I2Cone.endTransmission();
+
+  //   if (erro == 0) {
+  //     Serial.print("Dispositivo I2C encontrado no endereço 0x");
+  //     if (endereco < 16) {
+  //       Serial.print("0");
+  //     }
+  //     Serial.print(endereco, HEX);
+  //     Serial.println(" !");
+  //     dispositivosEncontrados++;
+  //   }
+  //   else if (erro == 4) {
+  //     Serial.print("Erro desconhecido no endereço 0x");
+  //     if (endereco < 16) {
+  //       Serial.print("0");
+  //     }
+  //     Serial.println(endereco, HEX);
+  //   }    
+  // }
+  
+  // if (dispositivosEncontrados == 0) {
+  //   Serial.println("Nenhum dispositivo I2C encontrado no I2Cone.\n");
+  // } else {
+  //   Serial.println("Escaneamento concluído.\n");
+  // }
+
+  // Serial.println("Escaneando barramento I2Ctwo...");
+
+  // // O barramento I2C suporta endereços de 1 a 127
+  // for(endereco = 1; endereco < 127; endereco++ ) {
+    
+  //   // Inicia a transmissão para o endereço atual usando o SEU objeto
+  //   I2Ctwo.beginTransmission(endereco);
+    
+  //   // Encerra a transmissão e captura o código de retorno
+  //   erro = I2Ctwo.endTransmission();
+
+  //   if (erro == 0) {
+  //     Serial.print("Dispositivo I2C encontrado no endereço 0x");
+  //     if (endereco < 16) {
+  //       Serial.print("0");
+  //     }
+  //     Serial.print(endereco, HEX);
+  //     Serial.println(" !");
+  //     dispositivosEncontrados++;
+  //   }
+  //   else if (erro == 4) {
+  //     Serial.print("Erro desconhecido no endereço 0x");
+  //     if (endereco < 16) {
+  //       Serial.print("0");
+  //     }
+  //     Serial.println(endereco, HEX);
+  //   }    
+  // }
+  
+  // if (dispositivosEncontrados == 0) {
+  //   Serial.println("Nenhum dispositivo I2C encontrado no I2Cone.\n");
+  // } else {
+  //   Serial.println("Escaneamento concluído.\n");
+  // }
+
+  // // Aguarda 5 segundos para o próximo escaneamento
+  // delay(5000);
 
   // ==========================================
   // MPU9250 setup & Calibração Manual
@@ -398,8 +370,8 @@ void setup() {
   command.add('L', lpfRoll, (char*) "lpf roll");
   command.add('U', user_function, (char*) "user function");
   
-  // Setup pca9685
-  board.inicializarPCA9685(21, 4);
+ 
+
   leg_loop(); 
   //xTaskCreatePinnedToCore(
     //legControlTask,   /* Função da tarefa */
@@ -417,17 +389,19 @@ void setup() {
 void loop() {
 
   if (one_second_tick()) {
-    bat_check();  //Voltage detection
+    bat_check();  // Voltage detection
     wifi_loop();
     static int ttss;
     //Serial.println(ttss++);
+
+    //sendToHead(rp.uncontrollable);
   }
   if (ten_msec_tick()) {
     ble_loop();
     bat_led_blink();  //Voltage indication LED light
     rp.test_log_output();
-    //Serial.print("Angle y: ");
-    //Serial.println(imu.getAngleY() * RAD2DEG);
+    Serial.print("Angle y: ");
+    Serial.println(imu.getAngleY() * RAD2DEG);
 
     static int leg_prescaler = 0;
     leg_prescaler++;
@@ -489,7 +463,7 @@ void loop() {
     wrobot.joyx = 0;
     wrobot.joyy = 0;
     wrobot.roll = 0;
-    wrobot.height = 5;
+    wrobot.height = 0;
   }
 
   //Record the last remote control data
@@ -558,7 +532,7 @@ void lqr_balance_loop() {
   //Calculate displacement control output
   distance_control = pid_distance(LQR_distance - distance_zeropoint);
 
-  if (incoming_from_face.distance_cm > 0 && incoming_from_face.distance_cm <= 20) {
+  if (distance_cm > 0 && distance_cm <= 20) {
       // Se o joystick estiver a mandar o robô ir para a FRENTE (> 0)
       if (wrobot.joyy > 0) {
           wrobot.joyy = 0; // Trava instantaneamente
@@ -566,7 +540,7 @@ void lqr_balance_loop() {
       }
   }
 
-  speed_control = pid_speed(LQR_speed - 0.11 * lpf_joyy(wrobot.joyy));
+  speed_control = pid_speed(LQR_speed - 0.08 * lpf_joyy(wrobot.joyy));
 
   //Wheel lift detection
   robot_speed_last = robot_speed;  //Record two consecutive wheel speeds
@@ -635,19 +609,18 @@ void robot_sitdown()
 }
 
 void head_loop() {
-  board.setPWM_Software(4, angleToPulse(90 + wrobot.head));
+  controlServos.setHeadPosition(90 + wrobot.head);
 }
 
 //Leg movement control
 void leg_loop() {
 
-  // 1. Roll em graus (mesma lógica)
   float roll_angle_deg = (imu.getAngleX() + rp.offset_roll) * RAD2DEG;
   leg_position_add = pid_roll_angle(lpf_roll(roll_angle_deg));
 
   // 2. Altura
   float max_height = 15; 
-  float flex_angle = (max_height - wrobot.height) * 4.0f; 
+  float flex_angle = (max_height - wrobot.height) * 2.0f; 
   if (flex_angle < 0) flex_angle = 0;
 
   // 3. Alvo final (Flexão + Equilíbrio Lateral)
@@ -655,22 +628,19 @@ void leg_loop() {
   float right_leg_flex = flex_angle + leg_position_add;
 
   // Limite de curso (evita partir a peça)
-  left_leg_flex  = constrain(left_leg_flex, 0, 60);
-  right_leg_flex = constrain(right_leg_flex, 0, 60);
+  left_leg_flex  = constrain(left_leg_flex, 0, 40);
+  right_leg_flex = constrain(right_leg_flex, 0, 40);
 
-  // 4. A LÓGICA ESPELHADA (Inspirada no en02)
-  // Definimos a direção de cada servo baseada no seu (0, 180, 180, 0)
-  // Se o servo 0 precisa de somar para dobrar, o servo 1 precisa de subtrair!
   int dir_s0 = 1;  // Para dobrar, vai em direção aos 90
   int dir_s1 = -1; // Para dobrar, desce do 180 em direção aos 90
-  int dir_s2 = -1; // Espelho do S1
-  int dir_s3 = 1;  // Espelho do S0
+  int dir_s2 = 1; // Espelho do S0
+  int dir_s3 = -1;  // Espelho do S1
 
-  board.setPWM_Software(0, angleToPulse(0   + (left_leg_flex  * dir_s0)));
-  board.setPWM_Software(1, angleToPulse(180 + (left_leg_flex  * dir_s1)));
+  controlServos.setLegPosition(0, (0   + (left_leg_flex  * dir_s0)));
+  controlServos.setLegPosition(1, (180 + (left_leg_flex  * dir_s1)));  
   
-  board.setPWM_Software(2, angleToPulse(180 + (right_leg_flex * dir_s2)));
-  board.setPWM_Software(3, angleToPulse(0   + (right_leg_flex * dir_s3)));
+  controlServos.setLegPosition(2, (0 + (right_leg_flex * dir_s2)));
+  controlServos.setLegPosition(3, (180   + (right_leg_flex * dir_s3)));
 }
 
 //Jump control
@@ -713,7 +683,7 @@ void yaw_loop() {
   YAW_angle_total += -(wrobot.joyx * 0.006) * DEG2RAD;
   float yaw_angle_control = pid_yaw_angle(YAW_angle_total);
   float yaw_gyro_control = pid_yaw_gyro(YAW_gyro);
-  YAW_output = yaw_angle_control + yaw_gyro_control;
+  YAW_output = 0.03*(yaw_angle_control + yaw_gyro_control);
 
 }
 
@@ -725,13 +695,13 @@ void web_loop() {
   rp.spinOnce();              //Update the control information returned by the web end
 }
 
-void sendToHead(int status) {
-  outgoing_to_face.battery_voltage = rp.battery_voltage;
-  outgoing_to_face.robot_angle = LQR_angle * RAD2DEG;
-  outgoing_to_face.status = status;
+// void sendToHead(int status) {
+//   outgoing_to_face.battery_voltage = rp.battery_voltage;
+//   outgoing_to_face.robot_angle = LQR_angle * RAD2DEG;
+//   outgoing_to_face.status = status;
 
-  esp_now_send(faceAddress, (uint8_t *) &outgoing_to_face, sizeof(outgoing_to_face));
-}
+//   esp_now_send(faceAddress, (uint8_t *) &outgoing_to_face, sizeof(outgoing_to_face));
+// }
 
 //The yaw axis Angle accumulation function
 void yaw_angle_addup() {
@@ -923,9 +893,4 @@ bool ten_msec_tick(void) {
   }
 
   return 0;
-}
-
-uint16_t angleToPulse(int ang){
-  int pulse = map(ang,0, 180, SERVOMIN,SERVOMAX);
-  return pulse;
 }

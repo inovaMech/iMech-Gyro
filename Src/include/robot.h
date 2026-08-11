@@ -11,7 +11,7 @@
 #define WIFI_INFO_JSON_SIZE 110
 
 typedef struct {
-  int height = 38;
+  int height = 0;
   int head = 0;
   int roll;
   int linear;
@@ -28,7 +28,7 @@ typedef struct {
 
 
 typedef struct {
-  int height = 38;
+  int height = 0;
   int head = 0;
   int roll;
   int linear;

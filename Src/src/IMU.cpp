@@ -53,7 +53,6 @@ void IMU::updateMPU() {
     gyroY = (mpu9250.gyroY() - gyroYoffset) * DEG2RAD;
     gyroZ = (mpu9250.gyroZ() - gyroZoffset) * DEG2RAD;
 
-    // --- NOVO: Filtro passa-baixa no acelerômetro ANTES do complementar ---
     // Elimina vibração de alta frequência dos motores
     // Tf=0.05s → corte em ~3.2Hz, muito abaixo da freq. de vibração dos motores
     static float aX_f = 0, aY_f = 0, aZ_f = 0;

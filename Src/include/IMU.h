@@ -1,10 +1,11 @@
 #ifndef IMU_H
 #define IMU_H
 
+#include <MPU9250_asukiaaa.h>
+#include <Arduino.h>
+
 #define DEG2RAD (PI/180)
 #define RAD2DEG (180/PI)
-
-#include <MPU9250_asukiaaa.h>
 
 class IMU{
     private:
