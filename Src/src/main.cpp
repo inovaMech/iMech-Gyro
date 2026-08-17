@@ -4,6 +4,7 @@
 #include <IMU.h>
 #include <RobotServo.h>
 #include <RobotHead.h>
+#include <Display.h>
 
 //WiFi transmission header file
 #include <WebSocketsServer.h>
@@ -41,6 +42,7 @@ void bat_led_blink();
 bool one_second_tick(void);
 bool ten_msec_tick(void);
 uint16_t angleToPulse(int ang);
+void displayControlTask(void * pvParameters);
 
 //Electromotor instance
 BLDCMotor motor1 = BLDCMotor(7);
@@ -123,6 +125,11 @@ void lpfRoll(char* cmd) {
 
 bool sitdown_falg = false;
 
+// Sinaliza para a displayControlTask que o robô está calibrando o IMU agora
+// mesmo, para que ela pare de sobrescrever FACE_CALIBRATING com o status
+// normal/erro/bateria enquanto isso durar (ver setup() e displayControlTask()).
+volatile bool imuCalibrating = false;
+
 //void Stabtest_zeropoint(char* cmd) { command.pid(&test_zeropoint, cmd); }
 
 //WebServer instance
@@ -136,6 +143,9 @@ IMU imu(&I2Ctwo);
 // PCA9685 instance
 RobotServo controlServos;
 RobotHead head;
+
+DisplayRobot display(21, 4);
+TaskHandle_t DisplayTaskHandle = NULL;
 
 /************parameter definition*************/
 #define pi 3.1415927
@@ -178,6 +188,13 @@ static const adc_unit_t unit = ADC_UNIT_1;
 
 //Power display LED Pin
 #define LED_BAT 13
+
+// Período alvo entre quadros da animação do display (ms). 33ms ~= 30 FPS,
+// uma meta conservadora para um barramento I2C bit-bang. Depois de rodar,
+// dá pra chamar display.getLastPushDurationMs() para ver quanto do
+// orçamento o envio I2C está realmente consumindo e, se sobrar folga,
+// baixar esse valor (ex: 20ms ~= 50 FPS) para uma animação ainda mais fluida.
+#define DISPLAY_FRAME_INTERVAL_MS 33
 
 void user_function(char* cmd) {
   if (*cmd == '{') {
@@ -223,8 +240,24 @@ void setup() {
   // Setup pca9685
   controlServos.begin(I2Cone);
 
-  byte erro, endereco;
-  int dispositivosEncontrados = 0;
+  bat_check();
+
+  // setup display
+  display.setup();
+  imuCalibrating = true; // a task já começa a rodar antes do imu.calibrate() abaixo terminar
+  display.setStatus(rp.battery_voltage, FACE_CALIBRATING);
+
+  xTaskCreatePinnedToCore(
+                          displayControlTask,   /* Função da tarefa */
+                          "DisplayTask",        /* Nome da tarefa (para debug) */
+                          4096,             /* Tamanho da stack em bytes (4KB é seguro) */
+                          NULL,             /* Parâmetros passados para a tarefa */
+                          1,                /* Prioridade (1 é prioridade normal) */
+                          &DisplayTaskHandle,   /* Handle da tarefa */
+                          0);               /* Core onde vai rodar (0) */
+
+  // byte erro, endereco;
+  // int dispositivosEncontrados = 0;
   // delay(5000);
 
   // Serial.println("Escaneando barramento I2Cone...");
@@ -351,9 +384,7 @@ void setup() {
   rp.m2_direction = motor2.sensor_direction == CCW? -1.0 : 1.0;//-0.5 : 0.5;
 
   Serial.println("Motor1 direction:" + String(rp.m1_direction));
-  Serial.println("Motor2 direction:" + String(rp.m2_direction));
-
-  
+  Serial.println("Motor2 direction:" + String(rp.m2_direction));  
   
   // Map motor to commander
   command.add('A', StabAngle, (char*) "pid angle");
@@ -370,8 +401,7 @@ void setup() {
   command.add('L', lpfRoll, (char*) "lpf roll");
   command.add('U', user_function, (char*) "user function");
   
- 
-
+  imuCalibrating = false; // libera a displayControlTask para voltar ao status normal/erro/bateria
   leg_loop(); 
   //xTaskCreatePinnedToCore(
     //legControlTask,   /* Função da tarefa */
@@ -390,6 +420,7 @@ void loop() {
 
   if (one_second_tick()) {
     bat_check();  // Voltage detection
+
     wifi_loop();
     static int ttss;
     //Serial.println(ttss++);
@@ -400,8 +431,8 @@ void loop() {
     ble_loop();
     bat_led_blink();  //Voltage indication LED light
     rp.test_log_output();
-    Serial.print("Angle y: ");
-    Serial.println(imu.getAngleY() * RAD2DEG);
+    //Serial.print("Angle y: ");
+    //Serial.println(imu.getAngleY() * RAD2DEG);
 
     static int leg_prescaler = 0;
     leg_prescaler++;
@@ -412,11 +443,7 @@ void loop() {
     }
   }
 
- 
-
   web_loop();  //Web data update
-
- 
 
   imu.updateMPU();    //IMU data update
 
@@ -540,7 +567,7 @@ void lqr_balance_loop() {
       }
   }
 
-  speed_control = pid_speed(LQR_speed - 0.08 * lpf_joyy(wrobot.joyy));
+  speed_control = pid_speed(LQR_speed - 0.095 * lpf_joyy(wrobot.joyy));
 
   //Wheel lift detection
   robot_speed_last = robot_speed;  //Record two consecutive wheel speeds
@@ -680,10 +707,10 @@ void yaw_loop() {
   //YAW_output = 0.03*(YAW_Kp*YAW_angle_total + YAW_Kd*YAW_gyro);
   yaw_angle_addup();
 
-  YAW_angle_total += -(wrobot.joyx * 0.006) * DEG2RAD;
+  YAW_angle_total += -(wrobot.joyx * 0.004) * DEG2RAD;
   float yaw_angle_control = pid_yaw_angle(YAW_angle_total);
   float yaw_gyro_control = pid_yaw_gyro(YAW_gyro);
-  YAW_output = 0.03*(yaw_angle_control + yaw_gyro_control);
+  YAW_output = (yaw_angle_control + yaw_gyro_control);
 
 }
 
@@ -893,4 +920,45 @@ bool ten_msec_tick(void) {
   }
 
   return 0;
+}
+
+void displayControlTask(void * pvParameters) {
+  // vTaskDelayUntil() mantém um período FIXO entre o início de cada quadro,
+  // baseado no instante da última liberação — diferente de vTaskDelay(10),
+  // que só garante um atraso mínimo APÓS o fim do trabalho do quadro atual.
+  // Como o envio I2C (bit-bang) para o OLED não leva sempre o mesmo tempo,
+  // vTaskDelay(10) faz o período real do quadro variar (10ms + tempo do
+  // drawFace(), que oscila) — e é essa variação que faz a animação parecer
+  // "engasgar". Com vTaskDelayUntil(), quadros mais rápidos esperam um
+  // pouco mais e quadros mais lentos esperam um pouco menos, mantendo a
+  // cadência constante.
+  const TickType_t xFrameInterval = pdMS_TO_TICKS(DISPLAY_FRAME_INTERVAL_MS);
+  TickType_t xLastWakeTime = xTaskGetTickCount();
+
+  while(true){
+    // Enquanto o IMU estiver calibrando, isso tem prioridade sobre tudo o
+    // mais — sem essa checagem, este loop sobrescreve FACE_CALIBRATING com
+    // o status normal/erro quase que instantaneamente, e o estado nunca
+    // chega a aparecer na tela.
+    if (imuCalibrating) {
+      display.setStatus(rp.battery_voltage, FACE_CALIBRATING);
+    } else if(rp.uncontrollable != 0) {
+      display.setStatus(rp.battery_voltage, FACE_ERROR);
+    } else {
+      display.setStatus(rp.battery_voltage, FACE_NORMAL);
+    }
+
+    static int display_prescaler = 0;
+    display_prescaler++;
+    if(display_prescaler >= 33) {
+      if(!imuCalibrating && rp.battery_voltage < 7.2) {
+        display.setStatus(rp.battery_voltage, FACE_LOW_BATTERY);
+      }
+      display.drawFace();
+      display_prescaler = 0;
+    }
+
+    vTaskDelayUntil(&xLastWakeTime, xFrameInterval);
+  }
+  vTaskDelete(NULL);
 }
