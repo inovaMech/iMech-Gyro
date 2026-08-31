@@ -259,7 +259,7 @@ const char basic_web[] PROGMEM = R"=====(
 <body onload="javascript:socket_init()">
     <h2>WL-PRO WiFi ctrl mode</h2>
     <div class="view2">
-        <input type="checkbox" id="stable" class="switch" onclick="is_stable()" style="vertical-align:middle">Robot Go!</input>
+        <input type="checkbox" id="stable" class="switch" onclick="is_stable()"  style="vertical-align:middle" checked >Robot Go!</input>
     </div>
     <center><body>
         <!-- Example of two JoyStick integrated in the page structure -->
@@ -308,9 +308,9 @@ const char basic_web[] PROGMEM = R"=====(
     <script>
       
         var socket; // socket communication
-        var g_roll=0; g_h=38; 
+        var g_roll=0; g_h=0; 
         var g_head=0;
-        var g_linear = 0; g_angular = 0; g_stable = 0; 
+        var g_linear = 0; g_angular = 0; g_stable = 1; 
         var joyX = 0;
         var joyY = 0;
         // socket_init is triggered after the page loading is completed

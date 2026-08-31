@@ -22,7 +22,7 @@ typedef struct {
   int joyy_last;
   int joyx;
   int joyx_last;
-  bool go;
+  bool go = true;
   int uncontrollable = 0;  //Too much tilt and loss of control
 } MemotyTabTypeDef;
 
@@ -39,7 +39,7 @@ typedef struct {
   int joyy_last;
   int joyx;
   int joyx_last;
-  bool go;
+  bool go = true;
   int uncontrollable = 0;  //Too much tilt and loss of control
 } Wrobot;
 

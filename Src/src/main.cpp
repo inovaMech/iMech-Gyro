@@ -1,6 +1,7 @@
 //Robot controlled header file
 #include <SimpleFOC.h>
 #include <Arduino.h>
+#include <atomic>
 #include <IMU.h>
 #include <RobotServo.h>
 #include <RobotHead.h>
@@ -75,7 +76,7 @@ PIDController pid_speed{ .P = 0.07, .I = 0, .D = 0, .ramp = 100000, .limit = 8 }
 PIDController pid_yaw_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_lqr_u{ .P = 1, .I = 50, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_zeropoint{ .P = 0.00005f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
+PIDController pid_zeropoint{ .P = 0.00003f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
 PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };
 
 //Low pass filter instance
@@ -128,7 +129,11 @@ bool sitdown_falg = false;
 // Sinaliza para a displayControlTask que o robô está calibrando o IMU agora
 // mesmo, para que ela pare de sobrescrever FACE_CALIBRATING com o status
 // normal/erro/bateria enquanto isso durar (ver setup() e displayControlTask()).
-volatile bool imuCalibrating = false;
+// std::atomic<bool> em vez de volatile bool: essa flag é escrita no core 1
+// (dentro de setup()) e lida no core 0 (displayControlTask); volatile evita
+// que o compilador otimize a leitura, mas não garante visibilidade entre
+// núcleos pelo padrão C++. std::atomic garante isso corretamente.
+std::atomic<bool> imuCalibrating(false);
 
 //void Stabtest_zeropoint(char* cmd) { command.pid(&test_zeropoint, cmd); }
 
@@ -160,7 +165,7 @@ float gyro_control = 0;
 float speed_control = 0;
 float distance_control = 0;
 float LQR_u = 0;
-float angle_zeropoint = 0.9522 * DEG2RAD;//1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
+float angle_zeropoint = 0 * DEG2RAD;//1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
 float distance_zeropoint = -256.0;  //Wheel position shift zero offset \
  (-256 is an impossible displacement value, use it as a sign that it is not refreshed)
 
@@ -194,7 +199,16 @@ static const adc_unit_t unit = ADC_UNIT_1;
 // dá pra chamar display.getLastPushDurationMs() para ver quanto do
 // orçamento o envio I2C está realmente consumindo e, se sobrar folga,
 // baixar esse valor (ex: 20ms ~= 50 FPS) para uma animação ainda mais fluida.
+// IMPORTANTE: se o envio real demorar mais que este valor, o loop abaixo
+// simplesmente roda no ritmo que der (mais lento que o alvo) em vez de
+// travar o watchdog — mas a animação vai ficar tão fluida quanto o
+// barramento permitir. Meça antes de baixar este número.
 #define DISPLAY_FRAME_INTERVAL_MS 33
+
+// Mude para 1 para logar, uma vez por segundo, quanto tempo o envio ao OLED
+// está levando (display.getLastPushDurationMs()) — útil para calibrar o
+// DISPLAY_FRAME_INTERVAL_MS acima com base no hardware real, em vez de chute.
+#define DISPLAY_DEBUG_TIMING 0
 
 void user_function(char* cmd) {
   if (*cmd == '{') {
@@ -239,6 +253,8 @@ void setup() {
 
   // Setup pca9685
   controlServos.begin(I2Cone);
+
+  leg_loop();
 
   bat_check();
 
@@ -402,7 +418,7 @@ void setup() {
   command.add('U', user_function, (char*) "user function");
   
   imuCalibrating = false; // libera a displayControlTask para voltar ao status normal/erro/bateria
-  leg_loop(); 
+  //leg_loop(); 
   //xTaskCreatePinnedToCore(
     //legControlTask,   /* Função da tarefa */
     //"LegTask",        /* Nome da tarefa (para debug) */
@@ -447,66 +463,72 @@ void loop() {
 
   imu.updateMPU();    //IMU data update
 
-  lqr_balance_loop();  //lqr self-balancing control
-  yaw_loop();          //yaw axis steering control
-
-  //The self-balancing calculated output torque is assigned to the motor
-  motor1.target = -(LQR_u + YAW_output) * rp.m1_direction;
-  motor2.target = -(LQR_u - YAW_output) * rp.m2_direction;
-  //motor1.target = (LQR_u + YAW_output) * rp.m1_direction;
-  //motor2.target = (LQR_u - YAW_output) * rp.m2_direction;
- 
-  
-
-  //Shut down output after falling out of control
-  
-  if (abs(LQR_angle) > rp.uncontrollable_angle * DEG2RAD) {
-    rp.uncontrollable = 1;
-  }
-  if (rp.uncontrollable != 0)  //Delay recovery after lifting
-  {
-    if (abs(LQR_angle) < rp.recovery_angle * DEG2RAD) {
-      rp.uncontrollable++;
-    }
-    if (rp.uncontrollable > 200)  //The delay time of 200 program cycles
-    {
-     rp.uncontrollable = 0;
-    }
-  }
-
-  
   if(wrobot.go == 0){
-    //robot_sitdown();
+    robot_sitdown();
   }else{
     sitdown_falg = false;
+
+    lqr_balance_loop();  //lqr self-balancing control
+    yaw_loop();          //yaw axis steering control
+
+    //The self-balancing calculated output torque is assigned to the motor
+    motor1.target = -(LQR_u + YAW_output) * rp.m1_direction;
+    motor2.target = -(LQR_u - YAW_output) * rp.m2_direction;
+    //motor1.target = (LQR_u + YAW_output) * rp.m1_direction;
+    //motor2.target = (LQR_u - YAW_output) * rp.m2_direction;
+  
+    
+
+    //Shut down output after falling out of control
+    
+    if (abs(LQR_angle) > rp.uncontrollable_angle * DEG2RAD) {
+      rp.uncontrollable = 1;
+    }
+    if (rp.uncontrollable != 0)  //Delay recovery after lifting
+    {
+      if (abs(LQR_angle) < rp.recovery_angle * DEG2RAD) {
+        rp.uncontrollable++;
+      }
+      if (rp.uncontrollable > 200)  //The delay time of 200 program cycles
+      {
+      rp.uncontrollable = 0;
+      }
+    }
+
+    
+    // if(wrobot.go == 0){
+    //   //robot_sitdown();
+    // }else{
+    //   sitdown_falg = false;
+    // }
+
+    //Turn off output (remote control stop or Angle is too large out of control)
+    if (rp.uncontrollable != 0) {
+      sitdown_falg = true;
+      motor1.target = 0;
+      motor2.target = 0;
+      leg_position_add = 0;
+      wrobot.joyx = 0;
+      wrobot.joyy = 0;
+      wrobot.roll = 0;
+      wrobot.height = 0;
+    }
+
+    //Record the last remote control data
+    wrobot.dir_last = wrobot.dir;
+    wrobot.joyx_last = wrobot.joyx;
+    wrobot.joyy_last = wrobot.joyy;
+
+    //The FOC phase voltage is computed iteratively
+    motor1.loopFOC();
+    motor2.loopFOC();
+
+    //Set the wheel motor output
+    motor1.move();
+    motor2.move();
+
+    command.run();
   }
-
-  //Turn off output (remote control stop or Angle is too large out of control)
-  if (rp.uncontrollable != 0) {
-    sitdown_falg = true;
-    motor1.target = 0;
-    motor2.target = 0;
-    leg_position_add = 0;
-    wrobot.joyx = 0;
-    wrobot.joyy = 0;
-    wrobot.roll = 0;
-    wrobot.height = 0;
-  }
-
-  //Record the last remote control data
-  wrobot.dir_last = wrobot.dir;
-  wrobot.joyx_last = wrobot.joyx;
-  wrobot.joyy_last = wrobot.joyy;
-
-  //The FOC phase voltage is computed iteratively
-  motor1.loopFOC();
-  motor2.loopFOC();
-
-  //Set the wheel motor output
-  motor1.move();
-  motor2.move();
-
-  command.run();
 }
 
 //lqr self-balancing control
@@ -551,7 +573,7 @@ void lqr_balance_loop() {
     wrobot_move_stop_flag = 0;
   }
 
-  if (abs(LQR_speed) > 8)  //Stop in place treatment when being pushed rapidly
+  if (abs(LQR_speed) > 10)  //Stop in place treatment when being pushed rapidly
   {
     distance_zeropoint = LQR_distance;  //Displacement zero reset
   }
@@ -567,7 +589,7 @@ void lqr_balance_loop() {
       }
   }
 
-  speed_control = pid_speed(LQR_speed - 0.095 * lpf_joyy(wrobot.joyy));
+  speed_control = pid_speed(LQR_speed - 0.2 * lpf_joyy(wrobot.joyy));
 
   //Wheel lift detection
   robot_speed_last = robot_speed;  //Record two consecutive wheel speeds
@@ -608,31 +630,32 @@ void lqr_balance_loop() {
       pid_speed.P = 0.5;
     }
   }*/
+  
 }
 void robot_sitdown()
 {
-  if(rp.uncontrollable != 0)
-  { 
-    return;
-  }
+  // if(rp.uncontrollable != 0)
+  // { 
+  //   return;
+  // }
   
-  float _angle = LQR_angle - angle_zeropoint;
-  //当前没有坐下，调整角度
-  if(  _angle > (-1) && sitdown_falg == false )
-  {
-    wrobot.joyy = -100;
-  }
-  //此时身体已经为后仰，可以关闭动力，然后自然坐下
-  else{
-    sitdown_falg = true;
-    motor1.target = 0;
-    motor2.target = 0;
-    leg_position_add = 0;
-    wrobot.joyx = 0;
-    wrobot.joyy = 0;
-    wrobot.roll = 0;
-    wrobot.height = 5;
-  }
+  // float _angle = LQR_angle - angle_zeropoint;
+  // //当前没有坐下，调整角度
+  // if(  _angle > (-1) && sitdown_falg == false )
+  // {
+  //   wrobot.joyy = -100;
+  // }
+  // //此时身体已经为后仰，可以关闭动力，然后自然坐下
+  // else{
+  //   sitdown_falg = true;
+  //   motor1.target = 0;
+  //   motor2.target = 0;
+  //   leg_position_add = 0;
+  //   wrobot.joyx = 0;
+  //   wrobot.joyy = 0;
+  //   wrobot.roll = 0;
+  //   wrobot.height = 5;
+  // }
 }
 
 void head_loop() {
@@ -647,7 +670,7 @@ void leg_loop() {
 
   // 2. Altura
   float max_height = 15; 
-  float flex_angle = (max_height - wrobot.height) * 2.0f; 
+  float flex_angle = (max_height - wrobot.height) * 8.0f; 
   if (flex_angle < 0) flex_angle = 0;
 
   // 3. Alvo final (Flexão + Equilíbrio Lateral)
@@ -655,8 +678,8 @@ void leg_loop() {
   float right_leg_flex = flex_angle + leg_position_add;
 
   // Limite de curso (evita partir a peça)
-  left_leg_flex  = constrain(left_leg_flex, 0, 40);
-  right_leg_flex = constrain(right_leg_flex, 0, 40);
+  left_leg_flex  = constrain(left_leg_flex, 0, 100);
+  right_leg_flex = constrain(right_leg_flex, 0, 100);
 
   int dir_s0 = 1;  // Para dobrar, vai em direção aos 90
   int dir_s1 = -1; // Para dobrar, desce do 180 em direção aos 90
@@ -707,7 +730,7 @@ void yaw_loop() {
   //YAW_output = 0.03*(YAW_Kp*YAW_angle_total + YAW_Kd*YAW_gyro);
   yaw_angle_addup();
 
-  YAW_angle_total += -(wrobot.joyx * 0.004) * DEG2RAD;
+  YAW_angle_total += -(wrobot.joyx * 0.0025) * DEG2RAD;
   float yaw_angle_control = pid_yaw_angle(YAW_angle_total);
   float yaw_gyro_control = pid_yaw_gyro(YAW_gyro);
   YAW_output = (yaw_angle_control + yaw_gyro_control);
@@ -923,19 +946,9 @@ bool ten_msec_tick(void) {
 }
 
 void displayControlTask(void * pvParameters) {
-  // vTaskDelayUntil() mantém um período FIXO entre o início de cada quadro,
-  // baseado no instante da última liberação — diferente de vTaskDelay(10),
-  // que só garante um atraso mínimo APÓS o fim do trabalho do quadro atual.
-  // Como o envio I2C (bit-bang) para o OLED não leva sempre o mesmo tempo,
-  // vTaskDelay(10) faz o período real do quadro variar (10ms + tempo do
-  // drawFace(), que oscila) — e é essa variação que faz a animação parecer
-  // "engasgar". Com vTaskDelayUntil(), quadros mais rápidos esperam um
-  // pouco mais e quadros mais lentos esperam um pouco menos, mantendo a
-  // cadência constante.
-  const TickType_t xFrameInterval = pdMS_TO_TICKS(DISPLAY_FRAME_INTERVAL_MS);
-  TickType_t xLastWakeTime = xTaskGetTickCount();
-
   while(true){
+    unsigned long frameStart = millis();
+
     // Enquanto o IMU estiver calibrando, isso tem prioridade sobre tudo o
     // mais — sem essa checagem, este loop sobrescreve FACE_CALIBRATING com
     // o status normal/erro quase que instantaneamente, e o estado nunca
@@ -948,17 +961,35 @@ void displayControlTask(void * pvParameters) {
       display.setStatus(rp.battery_voltage, FACE_NORMAL);
     }
 
-    static int display_prescaler = 0;
-    display_prescaler++;
-    if(display_prescaler >= 33) {
-      if(!imuCalibrating && rp.battery_voltage < 7.2) {
-        display.setStatus(rp.battery_voltage, FACE_LOW_BATTERY);
-      }
-      display.drawFace();
-      display_prescaler = 0;
+    if(!imuCalibrating && rp.battery_voltage < 7.2) {
+      display.setStatus(rp.battery_voltage, FACE_LOW_BATTERY);
     }
+    display.drawFace();
 
-    vTaskDelayUntil(&xLastWakeTime, xFrameInterval);
+#if DISPLAY_DEBUG_TIMING
+    static unsigned long lastDebugPrint = 0;
+    if (millis() - lastDebugPrint >= 1000) {
+      lastDebugPrint = millis();
+      Serial.print("[display] push=");
+      Serial.print(display.getLastPushDurationMs());
+      Serial.println("ms");
+    }
+#endif
+
+    // Pacing manual: calcula quanto falta para completar o período-alvo e
+    // dorme só esse tanto. Diferente de vTaskDelayUntil(), isto NUNCA deixa
+    // de ceder CPU — se o quadro atual estourou o orçamento (I2C mais lento
+    // que o previsto), simplesmente dormimos o mínimo de 1 tick em vez de
+    // tentar "recuperar o atraso" ficando em loop sem dormir. Rodar sem
+    // nunca dormir mata a task IDLE do FreeRTOS no core 0 (que alimenta o
+    // Task Watchdog do ESP32) e derruba o chip sozinho depois de alguns
+    // segundos — foi exatamente isso que causava os reinícios.
+    long elapsed = (long)(millis() - frameStart);
+    long remaining = (long)DISPLAY_FRAME_INTERVAL_MS - elapsed;
+    if (remaining < (long)portTICK_PERIOD_MS) {
+      remaining = portTICK_PERIOD_MS; // garante pelo menos 1 tick de folga sempre
+    }
+    vTaskDelay(pdMS_TO_TICKS(remaining));
   }
   vTaskDelete(NULL);
 }
