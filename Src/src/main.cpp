@@ -41,7 +41,8 @@ void adc_calibration_init();
 void bat_check();
 void bat_led_blink();
 bool one_second_tick(void);
-bool ten_msec_tick(void);
+bool ten_millisec_tick(void);
+bool ten_microsec_tick(void);
 uint16_t angleToPulse(int ang);
 void displayControlTask(void * pvParameters);
 
@@ -70,19 +71,19 @@ MagneticSensorI2C sensor2 = MagneticSensorI2C(AS5600_I2C);
 
 // ATUAL
 PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_gyro{ .P = 2.0, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_distance{ .P = 0.3, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
-PIDController pid_speed{ .P = 0.07, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_gyro{ .P = 2, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_distance{ .P = 0.6, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
+PIDController pid_speed{ .P = 0.08, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_lqr_u{ .P = 1, .I = 50, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_zeropoint{ .P = 0.00003f, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
-PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 450 };
+PIDController pid_zeropoint{ .P = 0.00003508771, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
+PIDController pid_roll_angle{ .P = 3.5, .I = 0.5, .D = 0.1, .ramp = 100000, .limit = 450 };
 
 //Low pass filter instance
 LowPassFilter lpf_joyy{ .Tf = 0.2 };
 LowPassFilter lpf_zeropoint{ .Tf = 0.1 };
-LowPassFilter lpf_roll{ .Tf = 0.3 };
+LowPassFilter lpf_roll{ .Tf = 0.1 };
 
 // Commander instance
 Commander command = Commander(Serial);
@@ -165,7 +166,7 @@ float gyro_control = 0;
 float speed_control = 0;
 float distance_control = 0;
 float LQR_u = 0;
-float angle_zeropoint = 0 * DEG2RAD;//1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
+float angle_zeropoint = 1.9522 * DEG2RAD;//1.6522 * DEG2RAD;// 0.9522 * DEG2RAD;//-1.48; 1.62
 float distance_zeropoint = -256.0;  //Wheel position shift zero offset \
  (-256 is an impossible displacement value, use it as a sign that it is not refreshed)
 
@@ -192,7 +193,10 @@ static const adc_atten_t atten = ADC_ATTEN_DB_11;
 static const adc_unit_t unit = ADC_UNIT_1;
 
 //Power display LED Pin
-#define LED_BAT 13
+//#define LED_BAT 13
+
+#define ECHO_PIN 34
+#define TRIGGER_PIN 13
 
 // Período alvo entre quadros da animação do display (ms). 33ms ~= 30 FPS,
 // uma meta conservadora para um barramento I2C bit-bang. Depois de rodar,
@@ -216,11 +220,12 @@ void user_function(char* cmd) {
   }
 }
 
-int distance_cm;
+float distance_cm;
+long duration;
 
 void setup() {
   Serial.begin(2000000);
-  Serial2.begin(1000000);
+  //Serial2.begin(1000000);
   rp.get_pcb_version();
   rp.config_json_init();
   ble_init();
@@ -234,7 +239,7 @@ void setup() {
 
   web_sockets_client_init();
 
-  distance_cm = 999;
+  distance_cm = 999.0f;
 
   //Voltage detection
   adc_calibration_init();
@@ -243,7 +248,7 @@ void setup() {
   esp_adc_cal_characterize(unit, atten, ADC_WIDTH_BIT_12, 0, &adc_chars);
 
   //Voltage detection LED
-  pinMode(LED_BAT, OUTPUT);
+  //pinMode(LED_BAT, OUTPUT);
 
   // Encoder setup
   I2Cone.begin(19, 18, 400000UL);
@@ -251,10 +256,15 @@ void setup() {
   sensor1.init(&I2Cone);
   sensor2.init(&I2Ctwo);
 
+  // sensor ultrassonico
+  pinMode(TRIGGER_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+
   // Setup pca9685
   controlServos.begin(I2Cone);
 
   leg_loop();
+  head_loop();
 
   bat_check();
 
@@ -271,83 +281,6 @@ void setup() {
                           1,                /* Prioridade (1 é prioridade normal) */
                           &DisplayTaskHandle,   /* Handle da tarefa */
                           0);               /* Core onde vai rodar (0) */
-
-  // byte erro, endereco;
-  // int dispositivosEncontrados = 0;
-  // delay(5000);
-
-  // Serial.println("Escaneando barramento I2Cone...");
-
-  // // O barramento I2C suporta endereços de 1 a 127
-  // for(endereco = 1; endereco < 127; endereco++ ) {
-    
-  //   // Inicia a transmissão para o endereço atual usando o SEU objeto
-  //   I2Cone.beginTransmission(endereco);
-    
-  //   // Encerra a transmissão e captura o código de retorno
-  //   erro = I2Cone.endTransmission();
-
-  //   if (erro == 0) {
-  //     Serial.print("Dispositivo I2C encontrado no endereço 0x");
-  //     if (endereco < 16) {
-  //       Serial.print("0");
-  //     }
-  //     Serial.print(endereco, HEX);
-  //     Serial.println(" !");
-  //     dispositivosEncontrados++;
-  //   }
-  //   else if (erro == 4) {
-  //     Serial.print("Erro desconhecido no endereço 0x");
-  //     if (endereco < 16) {
-  //       Serial.print("0");
-  //     }
-  //     Serial.println(endereco, HEX);
-  //   }    
-  // }
-  
-  // if (dispositivosEncontrados == 0) {
-  //   Serial.println("Nenhum dispositivo I2C encontrado no I2Cone.\n");
-  // } else {
-  //   Serial.println("Escaneamento concluído.\n");
-  // }
-
-  // Serial.println("Escaneando barramento I2Ctwo...");
-
-  // // O barramento I2C suporta endereços de 1 a 127
-  // for(endereco = 1; endereco < 127; endereco++ ) {
-    
-  //   // Inicia a transmissão para o endereço atual usando o SEU objeto
-  //   I2Ctwo.beginTransmission(endereco);
-    
-  //   // Encerra a transmissão e captura o código de retorno
-  //   erro = I2Ctwo.endTransmission();
-
-  //   if (erro == 0) {
-  //     Serial.print("Dispositivo I2C encontrado no endereço 0x");
-  //     if (endereco < 16) {
-  //       Serial.print("0");
-  //     }
-  //     Serial.print(endereco, HEX);
-  //     Serial.println(" !");
-  //     dispositivosEncontrados++;
-  //   }
-  //   else if (erro == 4) {
-  //     Serial.print("Erro desconhecido no endereço 0x");
-  //     if (endereco < 16) {
-  //       Serial.print("0");
-  //     }
-  //     Serial.println(endereco, HEX);
-  //   }    
-  // }
-  
-  // if (dispositivosEncontrados == 0) {
-  //   Serial.println("Nenhum dispositivo I2C encontrado no I2Cone.\n");
-  // } else {
-  //   Serial.println("Escaneamento concluído.\n");
-  // }
-
-  // // Aguarda 5 segundos para o próximo escaneamento
-  // delay(5000);
 
   // ==========================================
   // MPU9250 setup & Calibração Manual
@@ -440,10 +373,12 @@ void loop() {
     wifi_loop();
     static int ttss;
     //Serial.println(ttss++);
-
+    //Serial.println(distance_cm);
     //sendToHead(rp.uncontrollable);
+    //Serial.print("Angle y: ");
+    //Serial.println(imu.getAngleY() * RAD2DEG);
   }
-  if (ten_msec_tick()) {
+  if (ten_millisec_tick()) {
     ble_loop();
     bat_led_blink();  //Voltage indication LED light
     rp.test_log_output();
@@ -458,7 +393,7 @@ void loop() {
       leg_prescaler = 0;
     }
   }
-
+  
   web_loop();  //Web data update
 
   imu.updateMPU();    //IMU data update
@@ -830,86 +765,86 @@ void bat_check() {
     bat_check_num++;
   }
 }
-void bat_led_blink() {
-  // Blink pattern:
-  // - voltage <= 7.2V : LED off (insufficient)
-  // - voltage > 8.0V  : 5 blinks (full)
-  // - 7.2V < voltage <= 8.0V : linear map to 1..4 blinks
-  // Sequence: short on/off blinks (200ms on, 200ms off) repeated N times, then pause between sequences.
-  static uint8_t target_blinks = 0;       // how many blinks to emit in the next sequence
-  static uint8_t blink_index = 0;         // current blink number in the running sequence
-  static bool in_sequence = false;        // are we currently emitting a sequence
-  static bool led_on = false;             // current LED state within sequence
-  static unsigned long last_ts = 0;       // last timestamp for toggle
-  static unsigned long seq_pause_ts = 0;  // timestamp when sequence finished (for pause timing)
+ void bat_led_blink() {
+//   // Blink pattern:
+//   // - voltage <= 7.2V : LED off (insufficient)
+//   // - voltage > 8.0V  : 5 blinks (full)
+//   // - 7.2V < voltage <= 8.0V : linear map to 1..4 blinks
+//   // Sequence: short on/off blinks (200ms on, 200ms off) repeated N times, then pause between sequences.
+//   static uint8_t target_blinks = 0;       // how many blinks to emit in the next sequence
+//   static uint8_t blink_index = 0;         // current blink number in the running sequence
+//   static bool in_sequence = false;        // are we currently emitting a sequence
+//   static bool led_on = false;             // current LED state within sequence
+//   static unsigned long last_ts = 0;       // last timestamp for toggle
+//   static unsigned long seq_pause_ts = 0;  // timestamp when sequence finished (for pause timing)
 
-  const unsigned long blink_on_ms = 200;
-  const unsigned long blink_off_ms = 200;
-  const unsigned long pause_between_sequences_ms = 1500;
+//   const unsigned long blink_on_ms = 200;
+//   const unsigned long blink_off_ms = 200;
+//   const unsigned long pause_between_sequences_ms = 1500;
 
-  // determine target_blinks from voltage
-  float v = rp.battery_voltage;
-  if (v <= 7.2f) {
-    target_blinks = 0; // off
-  } else if (v > 8.0f) {
-    target_blinks = 5; // full
-  } else {
-    float ratio = (v - 7.2f) / (8.0f - 7.2f); // 0..1
-    // map ratio to 1..4
-    uint8_t mapped = 1 + (uint8_t)(ratio * 4.0f);
-    if (mapped > 4) mapped = 4;
-    target_blinks = mapped;
-  }
+//   // determine target_blinks from voltage
+//   float v = rp.battery_voltage;
+//   if (v <= 7.2f) {
+//     target_blinks = 0; // off
+//   } else if (v > 8.0f) {
+//     target_blinks = 5; // full
+//   } else {
+//     float ratio = (v - 7.2f) / (8.0f - 7.2f); // 0..1
+//     // map ratio to 1..4
+//     uint8_t mapped = 1 + (uint8_t)(ratio * 4.0f);
+//     if (mapped > 4) mapped = 4;
+//     target_blinks = mapped;
+//   }
 
-  unsigned long now = millis();
+//   unsigned long now = millis();
 
-  // if no blinks required, ensure LED off and reset state
-  if (target_blinks == 0) {
-    digitalWrite(LED_BAT, LOW);
-    in_sequence = false;
-    blink_index = 0;
-    led_on = false;
-    seq_pause_ts = now;
-    return;
-  }
+//   // if no blinks required, ensure LED off and reset state
+//   if (target_blinks == 0) {
+//     digitalWrite(LED_BAT, LOW);
+//     in_sequence = false;
+//     blink_index = 0;
+//     led_on = false;
+//     seq_pause_ts = now;
+//     return;
+//   }
 
-  // If not in sequence, wait for pause then start
-  if (!in_sequence) {
-    if (now - seq_pause_ts >= pause_between_sequences_ms) {
-      in_sequence = true;
-      blink_index = 0;
-      led_on = false;
-      last_ts = now;
-    } else {
-      digitalWrite(LED_BAT, LOW);
-      return;
-    }
-  }
+//   // If not in sequence, wait for pause then start
+//   if (!in_sequence) {
+//     if (now - seq_pause_ts >= pause_between_sequences_ms) {
+//       in_sequence = true;
+//       blink_index = 0;
+//       led_on = false;
+//       last_ts = now;
+//     } else {
+//       digitalWrite(LED_BAT, LOW);
+//       return;
+//     }
+//   }
 
-  // In sequence: toggle LED according to durations
-  if (!led_on) {
-    // currently off; time to turn on for next blink?
-    if (now - last_ts >= blink_off_ms) {
-      // start ON period
-      digitalWrite(LED_BAT, HIGH);
-      led_on = true;
-      last_ts = now;
-    }
-  } else {
-    // currently on; check if ON period elapsed
-    if (now - last_ts >= blink_on_ms) {
-      digitalWrite(LED_BAT, LOW);
-      led_on = false;
-      last_ts = now;
-      blink_index++;
-      if (blink_index >= target_blinks) {
-        // finished sequence
-        in_sequence = false;
-        seq_pause_ts = now;
-        blink_index = 0;
-      }
-    }
-  }
+//   // In sequence: toggle LED according to durations
+//   if (!led_on) {
+//     // currently off; time to turn on for next blink?
+//     if (now - last_ts >= blink_off_ms) {
+//       // start ON period
+//       digitalWrite(LED_BAT, HIGH);
+//       led_on = true;
+//       last_ts = now;
+//     }
+//   } else {
+//     // currently on; check if ON period elapsed
+//     if (now - last_ts >= blink_on_ms) {
+//       digitalWrite(LED_BAT, LOW);
+//       led_on = false;
+//       last_ts = now;
+//       blink_index++;
+//       if (blink_index >= target_blinks) {
+//         // finished sequence
+//         in_sequence = false;
+//         seq_pause_ts = now;
+//         blink_index = 0;
+//       }
+//     }
+//   }
 }
 
 //Generate a one-second tick
@@ -929,7 +864,7 @@ bool one_second_tick(void) {
   return 0;
 }
 //milliseconds
-bool ten_msec_tick(void) {
+bool ten_millisec_tick(void) {
   static unsigned long lastMillis = 0;
   unsigned long currentMillis = millis();
 
@@ -945,8 +880,40 @@ bool ten_msec_tick(void) {
   return 0;
 }
 
+//microseconds
+bool ten_microsec_tick(void) {
+  static unsigned long lastMicros = 0;
+  unsigned long currentMicros = micros();
+
+  if (currentMicros - lastMicros >= 10) {
+    lastMicros = currentMicros;
+    return 1;
+  }
+  //Overflow handling
+  if (lastMicros > currentMicros) {
+    lastMicros = currentMicros;
+  }
+
+  return 0;
+}
+
 void displayControlTask(void * pvParameters) {
   while(true){
+    if(ten_microsec_tick()) {
+      static bool echo_flag = false;
+
+      if(!echo_flag) {
+        digitalWrite(TRIGGER_PIN, HIGH);
+        echo_flag = true;
+      } else {
+        digitalWrite(TRIGGER_PIN, LOW);
+        duration = pulseIn(ECHO_PIN, HIGH);
+        distance_cm = duration * 0.034 / 2;
+        echo_flag = false;
+      }
+    }
+
+
     unsigned long frameStart = millis();
 
     // Enquanto o IMU estiver calibrando, isso tem prioridade sobre tudo o
