@@ -198,6 +198,25 @@ float leg_position_add = 0;     //roll axis balance control quantity
 
 float roll_angle_deg, roll_rate_deg; 
 
+//--- Speed governor / freio ativo (ver lqr_balance_loop) -------------------
+// joyy_ramped: versão "suavizada" de wrobot.joyy usada como alvo de velocidade.
+// Em vez de saltar de 0 para 100 no instante em que o botão é pressionado,
+// ela sobe/desce no máximo JOYY_RAMP_STEP unidades por ciclo do loop principal.
+float joyy_ramped = 0;
+const float JOYY_RAMP_STEP = 2.5f;      // quanto o alvo pode variar por ciclo (~10ms). Menor = arrancada mais suave.
+const float SPEED_BRAKE_LIMIT = 12.0f;  // limite seguro de |LQR_speed| antes de começar a "soltar o acelerador"
+const float SPEED_BRAKE_DECAY = 0.90f;  // fator de redução do alvo por ciclo quando acima do limite
+
+//--- Yaw governor / freio ativo do giro (ver yaw_loop) ---------------------
+// Mesma lógica do avanço, só que para o giro (wrobot.joyx). YAW_gyro está
+// em rad/s (vem de imu.getGyroZFiltered()) — meça o valor típico de
+// YAW_gyro girando em velocidade normal e segura para calibrar YAW_BRAKE_LIMIT;
+// o valor abaixo é só um ponto de partida.
+float joyx_ramped = 0;
+const float JOYX_RAMP_STEP = 2.5f;      // quanto o alvo de giro pode variar por ciclo
+const float YAW_BRAKE_LIMIT = 3.0f;     // limite seguro de |YAW_gyro| (rad/s) -- CALIBRAR
+const float YAW_BRAKE_DECAY = 0.90f;    // fator de redução do alvo por ciclo quando acima do limite
+
 //Voltage detection
 
 static const adc1_channel_t channel = ADC1_CHANNEL_7;
@@ -547,7 +566,30 @@ void lqr_balance_loop() {
       }
   }
 
-  speed_control = pid_speed(LQR_speed - 0.2 * lpf_joyy(wrobot.joyy));
+  //--- Rampa de aceleração + freio ativo -----------------------------------
+  // Hoje wrobot.joyy salta direto para 100 assim que o botão é pressionado
+  // (e fica lá enquanto ele estiver segurado). Esse "degrau" de comando é o
+  // que provoca a aceleração descontrolada: o único mecanismo de segurança
+  // existente é o corte por ângulo (rp.uncontrollable_angle), que só age
+  // DEPOIS que o robô já perdeu o equilíbrio.
+  //
+  // joyy_ramped segue wrobot.joyy suavemente (no máx. JOYY_RAMP_STEP por
+  // ciclo) e é isso que vira o alvo de velocidade abaixo — não wrobot.joyy
+  // diretamente. Além disso, se a velocidade real das rodas (LQR_speed)
+  // ultrapassar SPEED_BRAKE_LIMIT, vamos reduzindo joyy_ramped a cada ciclo
+  // (SPEED_BRAKE_DECAY), como se estivéssemos soltando o acelerador
+  // sozinhos — um freio de verdade, antes de chegar perto do limite de
+  // ângulo que derruba o robô.
+  if (joyy_ramped < wrobot.joyy) {
+    joyy_ramped = min((float)wrobot.joyy, joyy_ramped + JOYY_RAMP_STEP);
+  } else if (joyy_ramped > wrobot.joyy) {
+    joyy_ramped = max((float)wrobot.joyy, joyy_ramped - JOYY_RAMP_STEP);
+  }
+  if (abs(LQR_speed) > SPEED_BRAKE_LIMIT) {
+    joyy_ramped *= SPEED_BRAKE_DECAY;
+  }
+
+  speed_control = pid_speed(LQR_speed - 0.2 * lpf_joyy(joyy_ramped));
 
   //Wheel lift detection
   robot_speed_last = robot_speed;  //Record two consecutive wheel speeds
@@ -705,7 +747,28 @@ void yaw_loop() {
   //YAW_output = 0.03*(YAW_Kp*YAW_angle_total + YAW_Kd*YAW_gyro);
   yaw_angle_addup();
 
-  YAW_angle_total += -(wrobot.joyx * 0.0025) * DEG2RAD;
+  //--- Rampa de giro + freio ativo ------------------------------------------
+  // Mesmo problema do avanço: wrobot.joyx pula direto pro valor máximo assim
+  // que o botão/joystick é acionado, e esse valor bruto é acumulado todo
+  // ciclo em YAW_angle_total (sem nenhum limite de taxa). Isso pede uma
+  // guinada agressiva instantaneamente, o que desestabiliza o equilíbrio
+  // (a guinada empurra torque diferente em cada roda) exatamente como
+  // acontecia ao segurar o forward.
+  //
+  // joyx_ramped segue wrobot.joyx suavemente e é isso que alimenta o
+  // acumulador de yaw abaixo. Se a velocidade de giro real (YAW_gyro)
+  // ultrapassar YAW_BRAKE_LIMIT, reduzimos joyx_ramped a cada ciclo — um
+  // freio ativo antes do robô perder o equilíbrio, igual ao do avanço.
+  if (joyx_ramped < wrobot.joyx) {
+    joyx_ramped = min((float)wrobot.joyx, joyx_ramped + JOYX_RAMP_STEP);
+  } else if (joyx_ramped > wrobot.joyx) {
+    joyx_ramped = max((float)wrobot.joyx, joyx_ramped - JOYX_RAMP_STEP);
+  }
+  if (abs(YAW_gyro) > YAW_BRAKE_LIMIT) {
+    joyx_ramped *= YAW_BRAKE_DECAY;
+  }
+
+  YAW_angle_total += -(joyx_ramped * 0.0025) * DEG2RAD;
   float yaw_angle_control = pid_yaw_angle(YAW_angle_total);
   float yaw_gyro_control = pid_yaw_gyro(YAW_gyro);
   YAW_output = (yaw_angle_control + yaw_gyro_control);

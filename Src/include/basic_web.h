@@ -313,6 +313,7 @@ const char basic_web[] PROGMEM = R"=====(
         var g_linear = 0; g_angular = 0; g_stable = 1; 
         var joyX = 0;
         var joyY = 0;
+        var currentDir = "stop";
         // socket_init is triggered after the page loading is completed
         function socket_init() {
             // Initialize the websocket client
@@ -388,6 +389,23 @@ const char basic_web[] PROGMEM = R"=====(
         }
         function move() {
             this.style = "background-color: cornflowerblue; color: white;";
+
+            currentDir = this.id;
+
+            if(this.id == "forward") {
+                joyX = 0;
+                joyY = 100;
+            } else if(this.id == "back") {
+                joyX = 0;
+                joyY = -100;
+            } else if(this.id == "left") {
+                joyX = -100;
+                joyY = 0;
+            } else if(this.id == "right") {
+                joyX = 100;
+                joyY = 0;
+            }
+
             var data = {'dir':this.id,'mode':'basic',
                         'roll':g_roll,'height':g_h,
                         'linear':g_linear,'angular':g_angular,'stable':g_stable,
@@ -395,7 +413,12 @@ const char basic_web[] PROGMEM = R"=====(
             socket.send(JSON.stringify(data));
             // console.log(data);
         }
+        
         function stop() {
+            joyX = 0;
+            joyY = 0;
+            currentId = "stop";
+
             this.style = "background-color: white; color: cornflowerblue;";
             var data = {'dir':"stop",'mode':'basic',
                         'roll':g_roll,'height':g_h,
@@ -693,6 +716,8 @@ const char basic_web[] PROGMEM = R"=====(
             var joy1Y = document.getElementById("joy1Y");
             setInterval(function()
             { 
+                if(currentDir != "stop") return;
+
                 joyX = Joy1.GetX();
                 joyY = Joy1.GetY();
                 send_data();
