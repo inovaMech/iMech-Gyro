@@ -6,7 +6,7 @@
 #define LEG_SERVOMIN 120
 #define LEG_SERVOMAX 520
 
-#define HEAD_SERVOMIN 90
+#define HEAD_SERVOMIN 120
 #define HEAD_SERVOMAX 550
 
 #define HEAD_SERVO_PIN 4

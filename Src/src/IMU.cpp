@@ -4,12 +4,19 @@ IMU::IMU(TwoWire *i2c) {
     angleX = 0;
     angleY = 0;
     angleZ = 0;
+    
     gyroX = 0; 
     gyroY = 0;
     gyroZ = 0;
+    
+    gyroX_f = 0; 
+    gyroY_f = 0; 
+    gyroZ_f = 0;
+    
     gyroXoffset = 0; 
     gyroYoffset = 0; 
     gyroZoffset = 0;
+    
     lastMpuUpdateTime = 0;
 
     mpu9250.setWire(i2c);
@@ -56,7 +63,6 @@ void IMU::updateMPU() {
     // Elimina vibração de alta frequência dos motores
     // Tf=0.05s → corte em ~3.2Hz, muito abaixo da freq. de vibração dos motores
     static float aX_f = 0, aY_f = 0, aZ_f = 0;
-    static float gyroX_f = 0, gyroY_f = 0, gyroZ_f = 0;
     
     unsigned long now = micros();
     float dt = (now - lastMpuUpdateTime) / 1000000.0f;
@@ -95,10 +101,10 @@ void IMU::updateMPU() {
 
     float alpha = tau/(tau+dt);
 
-    //angleX = gyroCoef * (angleX + gyroX_f * dt) + accCoef * accAngleX;
-    //angleY = gyroCoef * (angleY + gyroY_f * dt) + accCoef * accAngleY;
-    angleX = alpha * (angleX + gyroX * dt) + (1.0f-alpha) * accAngleX;
-    angleY = alpha * (angleY + gyroY * dt) + (1.0f-alpha) * accAngleY;
+    // angleX = gyroCoef * (angleX + gyroX_f * dt) + accCoef * accAngleX;
+    // angleY = gyroCoef * (angleY + gyroY_f * dt) + accCoef * accAngleY;
+    angleX = alpha * (angleX + gyroX_f * dt) + (1.0f-alpha) * accAngleX;
+    angleY = alpha * (angleY + gyroY_f * dt) + (1.0f-alpha) * accAngleY;
 
     angleZ += gyroZ_f * dt;
 }
@@ -126,3 +132,16 @@ float IMU::getGyroY() {
 float IMU::getGyroZ() {
   return gyroZ;
 }
+
+float IMU::getGyroXFiltered() { 
+  return gyroX_f;
+}
+
+float IMU::getGyroYFiltered() { 
+  return gyroY_f; 
+}
+
+float IMU::getGyroZFiltered() { 
+  return gyroZ_f; 
+}
+

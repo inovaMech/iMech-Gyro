@@ -45,6 +45,7 @@ bool ten_millisec_tick(void);
 bool ten_microsec_tick(void);
 uint16_t angleToPulse(int ang);
 void displayControlTask(void * pvParameters);
+void roll_update();
 
 //Electromotor instance
 BLDCMotor motor1 = BLDCMotor(7);
@@ -71,22 +72,28 @@ MagneticSensorI2C sensor2 = MagneticSensorI2C(AS5600_I2C);
 
 // ATUAL
 PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_gyro{ .P = 2, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_gyro{ .P = 4, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_distance{ .P = 0.6, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
 PIDController pid_speed{ .P = 0.08, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_lqr_u{ .P = 1, .I = 50, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_lqr_u{ .P = 1, .I = 15, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_zeropoint{ .P = 0.00003508771, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
-PIDController pid_roll_angle{ .P = 3.5, .I = 0.5, .D = 0.1, .ramp = 100000, .limit = 450 };
+PIDController pid_roll_angle{ .P = 0.1, .I = 0, .D = 0, .ramp = 100000, .limit = 45 };
+PIDController pid_roll_gyro{ .P = 0.01, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 
 //Low pass filter instance
 LowPassFilter lpf_joyy{ .Tf = 0.2 };
 LowPassFilter lpf_zeropoint{ .Tf = 0.1 };
-LowPassFilter lpf_roll{ .Tf = 0.1 };
+LowPassFilter lpf_roll{ .Tf = 0.01 };
+LowPassFilter lpf_roll_rate{ .Tf = 0.01 };
 
 // Commander instance
 Commander command = Commander(Serial);
+
+void StabRollGyro(char* cmd) {
+  command.pid(&pid_roll_gyro, cmd);
+}
 
 void StabAngle(char* cmd) {
   command.pid(&pid_angle, cmd);
@@ -124,6 +131,10 @@ void StabRollAngle(char* cmd) {
 void lpfRoll(char* cmd) {
   command.lpf(&lpf_roll, cmd);
 }
+void lpfRollRate(char* cmd) {
+  command.lpf(&lpf_roll_rate, cmd);
+}
+
 
 bool sitdown_falg = false;
 
@@ -184,6 +195,8 @@ float robot_speed_last = 0;     //Record the wheel speed at the previous time
 int wrobot_move_stop_flag = 0;  //Record the sign that the rocker stops
 int jump_flag = 0;              //Jump period identification
 float leg_position_add = 0;     //roll axis balance control quantity
+
+float roll_angle_deg, roll_rate_deg; 
 
 //Voltage detection
 
@@ -263,8 +276,7 @@ void setup() {
   // Setup pca9685
   controlServos.begin(I2Cone);
 
-  leg_loop();
-  head_loop();
+  
 
   bat_check();
 
@@ -288,7 +300,11 @@ void setup() {
   //mpu9250.setWire(&I2Ctwo);
   //mpu9250.calibrate();
   imu.calibrate();
+  
   // ==========================================
+
+  leg_loop();
+  head_loop();
 
   //Connect the motor object to the encoder object
   motor1.linkSensor(&sensor1);
@@ -349,6 +365,8 @@ void setup() {
   command.add('K', StabRollAngle, (char*) "pid roll angle");
   command.add('L', lpfRoll, (char*) "lpf roll");
   command.add('U', user_function, (char*) "user function");
+  command.add('M', StabRollGyro, (char*) "roll gyro gain");
+  command.add('N', lpfRollRate, (char*) "lpf roll rate");
   
   imuCalibrating = false; // libera a displayControlTask para voltar ao status normal/erro/bateria
   //leg_loop(); 
@@ -366,6 +384,14 @@ void setup() {
 }
 
 void loop() {
+
+  
+  
+  web_loop();  //Web data update
+
+  imu.updateMPU();    //IMU data update
+
+  roll_update();
 
   if (one_second_tick()) {
     bat_check();  // Voltage detection
@@ -385,18 +411,16 @@ void loop() {
     //Serial.print("Angle y: ");
     //Serial.println(imu.getAngleY() * RAD2DEG);
 
+    leg_loop();
+
     static int leg_prescaler = 0;
     leg_prescaler++;
     if(leg_prescaler >= 4) {
-      leg_loop();
+      
       head_loop();
       leg_prescaler = 0;
     }
   }
-  
-  web_loop();  //Web data update
-
-  imu.updateMPU();    //IMU data update
 
   if(wrobot.go == 0){
     robot_sitdown();
@@ -461,9 +485,8 @@ void loop() {
     //Set the wheel motor output
     motor1.move();
     motor2.move();
-
-    command.run();
   }
+  command.run();
 }
 
 //lqr self-balancing control
@@ -488,7 +511,7 @@ void lqr_balance_loop() {
   }*/
 
   LQR_angle = imu.getAngleY();
-  LQR_gyro = imu.getGyroY();
+  LQR_gyro = imu.getGyroYFiltered();
   angle_control = pid_angle(LQR_angle - angle_zeropoint);
   gyro_control = pid_gyro(LQR_gyro);
 
@@ -597,24 +620,41 @@ void head_loop() {
   controlServos.setHeadPosition(90 + wrobot.head);
 }
 
+void roll_update() {
+  roll_angle_deg = imu.getAngleX() * RAD2DEG + rp.offset_roll;
+  roll_rate_deg = imu.getGyroXFiltered() * RAD2DEG; // taxa de variação do roll
+}
+
 //Leg movement control
 void leg_loop() {
+  // Serial.print(roll_angle_deg);
+  // Serial.print(",");
+  // Serial.println(roll_rate_deg);
 
-  float roll_angle_deg = (imu.getAngleX() + rp.offset_roll) * RAD2DEG;
-  leg_position_add = pid_roll_angle(lpf_roll(roll_angle_deg));
+  leg_position_add = pid_roll_angle(lpf_roll(roll_angle_deg)) + pid_roll_gyro(lpf_roll_rate(roll_rate_deg));
 
   // 2. Altura
-  float max_height = 15; 
-  float flex_angle = (max_height - wrobot.height) * 8.0f; 
-  if (flex_angle < 0) flex_angle = 0;
+  float max_height = 15.0f;
+  float max_angle = 90.0f;
+  float flex_per_height = max_angle / max_height; 
 
-  // 3. Alvo final (Flexão + Equilíbrio Lateral)
+  float flex_angle = (max_height - wrobot.height) * flex_per_height;
+  flex_angle = constrain(flex_angle, 0.0f, max_angle);
+
+  float max_add = max(0.0f, min(flex_angle, max_angle - flex_angle));
+  leg_position_add = constrain(leg_position_add, -max_add, max_add);
+
   float left_leg_flex  = flex_angle - leg_position_add;
   float right_leg_flex = flex_angle + leg_position_add;
 
-  // Limite de curso (evita partir a peça)
-  left_leg_flex  = constrain(left_leg_flex, 0, 100);
-  right_leg_flex = constrain(right_leg_flex, 0, 100);
+  
+  // 3. Alvo final (Flexão + Equilíbrio Lateral)
+  // float left_leg_flex  = flex_angle - leg_position_add;
+  // float right_leg_flex = flex_angle + leg_position_add;
+
+  // // Limite de curso (evita partir a peça)
+  // left_leg_flex  = constrain(left_leg_flex, 0, 90);
+  // right_leg_flex = constrain(right_leg_flex, 0, 90);
 
   int dir_s0 = 1;  // Para dobrar, vai em direção aos 90
   int dir_s1 = -1; // Para dobrar, desce do 180 em direção aos 90
@@ -691,7 +731,7 @@ void web_loop() {
 //The yaw axis Angle accumulation function
 void yaw_angle_addup() {
   YAW_angle = imu.getAngleZ();
-  YAW_gyro = imu.getGyroZ();
+  YAW_gyro = imu.getGyroZFiltered();
 
   if (YAW_angle_zero_point == (-10)) {
     YAW_angle_zero_point = YAW_angle;

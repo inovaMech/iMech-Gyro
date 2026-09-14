@@ -13,6 +13,7 @@ class IMU{
 
         float angleX, angleY, angleZ;
         float gyroX, gyroY, gyroZ;
+        float gyroX_f, gyroY_f, gyroZ_f;
         float gyroXoffset, gyroYoffset, gyroZoffset;
 
         //float accCoef  = 0.002f; //0.002f;
@@ -34,6 +35,10 @@ class IMU{
         float getGyroX();
         float getGyroY();
         float getGyroZ();
+
+        float getGyroXFiltered();
+        float getGyroYFiltered();
+        float getGyroZFiltered();
 
         void calibrate();
 };
