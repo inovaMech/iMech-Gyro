@@ -6,6 +6,7 @@
 #include <RobotServo.h>
 #include <RobotHead.h>
 #include <Display.h>
+#include <InverseKinematics.h>
 
 //WiFi transmission header file
 #include <WebSocketsServer.h>
@@ -79,8 +80,8 @@ PIDController pid_yaw_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 
 PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_lqr_u{ .P = 1, .I = 15, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_zeropoint{ .P = 0.00003508771, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
-PIDController pid_roll_angle{ .P = 0.1, .I = 0, .D = 0, .ramp = 100000, .limit = 45 };
-PIDController pid_roll_gyro{ .P = 0.01, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_roll_angle{ .P = 0.5, .I = 0, .D = 0, .ramp = 100000, .limit = 12 };
+PIDController pid_roll_gyro{ .P = 0.03, .I = 0, .D = 0, .ramp = 100000, .limit = 6 };
 
 //Low pass filter instance
 LowPassFilter lpf_joyy{ .Tf = 0.2 };
@@ -138,13 +139,6 @@ void lpfRollRate(char* cmd) {
 
 bool sitdown_falg = false;
 
-// Sinaliza para a displayControlTask que o robô está calibrando o IMU agora
-// mesmo, para que ela pare de sobrescrever FACE_CALIBRATING com o status
-// normal/erro/bateria enquanto isso durar (ver setup() e displayControlTask()).
-// std::atomic<bool> em vez de volatile bool: essa flag é escrita no core 1
-// (dentro de setup()) e lida no core 0 (displayControlTask); volatile evita
-// que o compilador otimize a leitura, mas não garante visibilidade entre
-// núcleos pelo padrão C++. std::atomic garante isso corretamente.
 std::atomic<bool> imuCalibrating(false);
 
 //void Stabtest_zeropoint(char* cmd) { command.pid(&test_zeropoint, cmd); }
@@ -196,25 +190,32 @@ int wrobot_move_stop_flag = 0;  //Record the sign that the rocker stops
 int jump_flag = 0;              //Jump period identification
 float leg_position_add = 0;     //roll axis balance control quantity
 
-float roll_angle_deg, roll_rate_deg; 
+float roll_angle_deg = 0, roll_rate_deg = 0;  // roll bruto (graus, graus/s)
+float roll_angle_f = 0, roll_rate_f = 0;     // roll filtrado (atualizado em roll_update, a cada ciclo do loop)
+
+//--- Equilibrio lateral / pernas ---------------------------------------------
+const float TRACK_WIDTH_M = 0.1212f;     // distancia entre centros dos pneus
+const float ROLL_MAX_DEG = 12.0f;        // correcao maxima de roll 
+
+const float ROLL_CORRECTION_SIGN = 1.0f;
+
+const float ROLL_SETPOINT_PER_UNIT_DEG = 0.0f;
+
+const float LEG_HEIGHT_MAX_UNITS = 15.0f;
+const float LEG_HEIGHT_RANGE_M = 0.040f;
+
+#define LEG_PITCH_COMPENSATION 1
 
 //--- Speed governor / freio ativo (ver lqr_balance_loop) -------------------
-// joyy_ramped: versão "suavizada" de wrobot.joyy usada como alvo de velocidade.
-// Em vez de saltar de 0 para 100 no instante em que o botão é pressionado,
-// ela sobe/desce no máximo JOYY_RAMP_STEP unidades por ciclo do loop principal.
 float joyy_ramped = 0;
 const float JOYY_RAMP_STEP = 2.5f;      // quanto o alvo pode variar por ciclo (~10ms). Menor = arrancada mais suave.
 const float SPEED_BRAKE_LIMIT = 12.0f;  // limite seguro de |LQR_speed| antes de começar a "soltar o acelerador"
 const float SPEED_BRAKE_DECAY = 0.90f;  // fator de redução do alvo por ciclo quando acima do limite
 
-//--- Yaw governor / freio ativo do giro (ver yaw_loop) ---------------------
-// Mesma lógica do avanço, só que para o giro (wrobot.joyx). YAW_gyro está
-// em rad/s (vem de imu.getGyroZFiltered()) — meça o valor típico de
-// YAW_gyro girando em velocidade normal e segura para calibrar YAW_BRAKE_LIMIT;
-// o valor abaixo é só um ponto de partida.
+//--- Yaw governor / freio ativo do giro---------------------
 float joyx_ramped = 0;
 const float JOYX_RAMP_STEP = 2.5f;      // quanto o alvo de giro pode variar por ciclo
-const float YAW_BRAKE_LIMIT = 3.0f;     // limite seguro de |YAW_gyro| (rad/s) -- CALIBRAR
+const float YAW_BRAKE_LIMIT = 3.0f;     // limite seguro de |YAW_gyro| (rad/s)
 const float YAW_BRAKE_DECAY = 0.90f;    // fator de redução do alvo por ciclo quando acima do limite
 
 //Voltage detection
@@ -230,21 +231,8 @@ static const adc_unit_t unit = ADC_UNIT_1;
 #define ECHO_PIN 34
 #define TRIGGER_PIN 13
 
-// Período alvo entre quadros da animação do display (ms). 33ms ~= 30 FPS,
-// uma meta conservadora para um barramento I2C bit-bang. Depois de rodar,
-// dá pra chamar display.getLastPushDurationMs() para ver quanto do
-// orçamento o envio I2C está realmente consumindo e, se sobrar folga,
-// baixar esse valor (ex: 20ms ~= 50 FPS) para uma animação ainda mais fluida.
-// IMPORTANTE: se o envio real demorar mais que este valor, o loop abaixo
-// simplesmente roda no ritmo que der (mais lento que o alvo) em vez de
-// travar o watchdog — mas a animação vai ficar tão fluida quanto o
-// barramento permitir. Meça antes de baixar este número.
-#define DISPLAY_FRAME_INTERVAL_MS 33
 
-// Mude para 1 para logar, uma vez por segundo, quanto tempo o envio ao OLED
-// está levando (display.getLastPushDurationMs()) — útil para calibrar o
-// DISPLAY_FRAME_INTERVAL_MS acima com base no hardware real, em vez de chute.
-#define DISPLAY_DEBUG_TIMING 0
+#define DISPLAY_FRAME_INTERVAL_MS 33
 
 void user_function(char* cmd) {
   if (*cmd == '{') {
@@ -257,7 +245,6 @@ long duration;
 
 void setup() {
   Serial.begin(2000000);
-  //Serial2.begin(1000000);
   rp.get_pcb_version();
   rp.config_json_init();
   ble_init();
@@ -295,7 +282,11 @@ void setup() {
   // Setup pca9685
   controlServos.begin(I2Cone);
 
-  
+  controlServos.setLegPosition(0, 0);
+  controlServos.setLegPosition(1, 180);
+  controlServos.setLegPosition(2, 0);
+  controlServos.setLegPosition(3, 180);
+  controlServos.setHeadPosition(90);
 
   bat_check();
 
@@ -313,17 +304,8 @@ void setup() {
                           &DisplayTaskHandle,   /* Handle da tarefa */
                           0);               /* Core onde vai rodar (0) */
 
-  // ==========================================
-  // MPU9250 setup & Calibração Manual
-  // ==========================================
-  //mpu9250.setWire(&I2Ctwo);
-  //mpu9250.calibrate();
-  imu.calibrate();
-  
-  // ==========================================
 
-  leg_loop();
-  head_loop();
+  imu.calibrate();
 
   //Connect the motor object to the encoder object
   motor1.linkSensor(&sensor1);
@@ -388,49 +370,22 @@ void setup() {
   command.add('N', lpfRollRate, (char*) "lpf roll rate");
   
   imuCalibrating = false; // libera a displayControlTask para voltar ao status normal/erro/bateria
-  //leg_loop(); 
-  //xTaskCreatePinnedToCore(
-    //legControlTask,   /* Função da tarefa */
-    //"LegTask",        /* Nome da tarefa (para debug) */
-    //4096,             /* Tamanho da stack em bytes (4KB é seguro) */
-    //NULL,             /* Parâmetros passados para a tarefa */
-    //1,                /* Prioridade (1 é prioridade normal) */
-    //&LegTaskHandle,   /* Handle da tarefa */
-    //0);               /* Core onde vai rodar (0) */
-
-  //command.add('M', Stabtest_zeropoint, "test_zeropoint");
+  
   delay(500);
 }
 
-void loop() {
-
+void loop() { 
   
-  
-  web_loop();  //Web data update
-
-  imu.updateMPU();    //IMU data update
-
-  roll_update();
-
   if (one_second_tick()) {
     bat_check();  // Voltage detection
 
     wifi_loop();
     static int ttss;
-    //Serial.println(ttss++);
-    //Serial.println(distance_cm);
-    //sendToHead(rp.uncontrollable);
-    //Serial.print("Angle y: ");
-    //Serial.println(imu.getAngleY() * RAD2DEG);
   }
   if (ten_millisec_tick()) {
     ble_loop();
     bat_led_blink();  //Voltage indication LED light
     rp.test_log_output();
-    //Serial.print("Angle y: ");
-    //Serial.println(imu.getAngleY() * RAD2DEG);
-
-    leg_loop();
 
     static int leg_prescaler = 0;
     leg_prescaler++;
@@ -438,65 +393,55 @@ void loop() {
       
       head_loop();
       leg_prescaler = 0;
+      leg_loop();
+    }
+  }
+  
+  sitdown_falg = false;
+
+  web_loop();  //Web data update
+  imu.updateMPU();    //IMU data update
+  roll_update();
+  lqr_balance_loop();  //lqr self-balancing control
+  yaw_loop();          //yaw axis steering control
+
+  //The self-balancing calculated output torque is assigned to the motor
+  motor1.target = -(LQR_u + YAW_output) * rp.m1_direction;
+  motor2.target = -(LQR_u - YAW_output) * rp.m2_direction;
+
+  //Shut down output after falling out of control
+  if (abs(LQR_angle) > rp.uncontrollable_angle * DEG2RAD) {
+    rp.uncontrollable = 1;
+  }
+  if (rp.uncontrollable != 0)  //Delay recovery after lifting
+  {
+    if (abs(LQR_angle) < rp.recovery_angle * DEG2RAD) {
+      rp.uncontrollable++;
+    }
+    if (rp.uncontrollable > 200)  //The delay time of 200 program cycles
+    {
+    rp.uncontrollable = 0;
     }
   }
 
-  if(wrobot.go == 0){
-    robot_sitdown();
-  }else{
-    sitdown_falg = false;
+  //Turn off output (remote control stop or Angle is too large out of control)
+  if (rp.uncontrollable != 0) {
+    sitdown_falg = true;
+    motor1.target = 0;
+    motor2.target = 0;
+    leg_position_add = 0;
+    wrobot.joyx = 0;
+    wrobot.joyy = 0;
+    wrobot.roll = 0;
+    wrobot.height = 0;
+  }
 
-    lqr_balance_loop();  //lqr self-balancing control
-    yaw_loop();          //yaw axis steering control
-
-    //The self-balancing calculated output torque is assigned to the motor
-    motor1.target = -(LQR_u + YAW_output) * rp.m1_direction;
-    motor2.target = -(LQR_u - YAW_output) * rp.m2_direction;
-    //motor1.target = (LQR_u + YAW_output) * rp.m1_direction;
-    //motor2.target = (LQR_u - YAW_output) * rp.m2_direction;
+  //Record the last remote control data
+  wrobot.dir_last = wrobot.dir;
+  wrobot.joyx_last = wrobot.joyx;
+  wrobot.joyy_last = wrobot.joyy;
   
-    
-
-    //Shut down output after falling out of control
-    
-    if (abs(LQR_angle) > rp.uncontrollable_angle * DEG2RAD) {
-      rp.uncontrollable = 1;
-    }
-    if (rp.uncontrollable != 0)  //Delay recovery after lifting
-    {
-      if (abs(LQR_angle) < rp.recovery_angle * DEG2RAD) {
-        rp.uncontrollable++;
-      }
-      if (rp.uncontrollable > 200)  //The delay time of 200 program cycles
-      {
-      rp.uncontrollable = 0;
-      }
-    }
-
-    
-    // if(wrobot.go == 0){
-    //   //robot_sitdown();
-    // }else{
-    //   sitdown_falg = false;
-    // }
-
-    //Turn off output (remote control stop or Angle is too large out of control)
-    if (rp.uncontrollable != 0) {
-      sitdown_falg = true;
-      motor1.target = 0;
-      motor2.target = 0;
-      leg_position_add = 0;
-      wrobot.joyx = 0;
-      wrobot.joyy = 0;
-      wrobot.roll = 0;
-      wrobot.height = 0;
-    }
-
-    //Record the last remote control data
-    wrobot.dir_last = wrobot.dir;
-    wrobot.joyx_last = wrobot.joyx;
-    wrobot.joyy_last = wrobot.joyy;
-
+  if(wrobot.go != 0){
     //The FOC phase voltage is computed iteratively
     motor1.loopFOC();
     motor2.loopFOC();
@@ -515,19 +460,11 @@ void lqr_balance_loop() {
   * the formula is decomposed into 4 P controls, 
   * using the PIDController method in commander real-time debugging
   */
-  //QR_u = LQR_k1*(LQR_angle - angle_zeropoint) + LQR_k2*LQR_gyro + LQR_k3*(LQR_distance - distance_zeropoint) + LQR_k4*LQR_speed;
+  //LQR_u = LQR_k1*(LQR_angle - angle_zeropoint) + LQR_k2*LQR_gyro + LQR_k3*(LQR_distance - distance_zeropoint) + LQR_k4*LQR_speed;
 
   //The negative value is given because, according to the current motor wiring, the positive torque will turn backwards
   LQR_distance = -(motor1.shaft_angle * rp.m1_direction + motor2.shaft_angle * rp.m2_direction);
   LQR_speed    = -(motor1.shaft_velocity * rp.m1_direction + motor2.shaft_velocity * rp.m2_direction);
-
-  // PATCH A: inicializa distance_zeropoint no primeiro ciclo real
-  /*static bool distance_initialized = false;
-  if (!distance_initialized) {
-      distance_zeropoint = LQR_distance;
-      distance_initialized = true;
-      return; // pula só o primeiríssimo ciclo da vida do robô
-  }*/
 
   LQR_angle = imu.getAngleY();
   LQR_gyro = imu.getGyroYFiltered();
@@ -567,19 +504,6 @@ void lqr_balance_loop() {
   }
 
   //--- Rampa de aceleração + freio ativo -----------------------------------
-  // Hoje wrobot.joyy salta direto para 100 assim que o botão é pressionado
-  // (e fica lá enquanto ele estiver segurado). Esse "degrau" de comando é o
-  // que provoca a aceleração descontrolada: o único mecanismo de segurança
-  // existente é o corte por ângulo (rp.uncontrollable_angle), que só age
-  // DEPOIS que o robô já perdeu o equilíbrio.
-  //
-  // joyy_ramped segue wrobot.joyy suavemente (no máx. JOYY_RAMP_STEP por
-  // ciclo) e é isso que vira o alvo de velocidade abaixo — não wrobot.joyy
-  // diretamente. Além disso, se a velocidade real das rodas (LQR_speed)
-  // ultrapassar SPEED_BRAKE_LIMIT, vamos reduzindo joyy_ramped a cada ciclo
-  // (SPEED_BRAKE_DECAY), como se estivéssemos soltando o acelerador
-  // sozinhos — um freio de verdade, antes de chegar perto do limite de
-  // ângulo que derruba o robô.
   if (joyy_ramped < wrobot.joyy) {
     joyy_ramped = min((float)wrobot.joyy, joyy_ramped + JOYY_RAMP_STEP);
   } else if (joyy_ramped > wrobot.joyy) {
@@ -632,31 +556,6 @@ void lqr_balance_loop() {
   }*/
   
 }
-void robot_sitdown()
-{
-  // if(rp.uncontrollable != 0)
-  // { 
-  //   return;
-  // }
-  
-  // float _angle = LQR_angle - angle_zeropoint;
-  // //当前没有坐下，调整角度
-  // if(  _angle > (-1) && sitdown_falg == false )
-  // {
-  //   wrobot.joyy = -100;
-  // }
-  // //此时身体已经为后仰，可以关闭动力，然后自然坐下
-  // else{
-  //   sitdown_falg = true;
-  //   motor1.target = 0;
-  //   motor2.target = 0;
-  //   leg_position_add = 0;
-  //   wrobot.joyx = 0;
-  //   wrobot.joyy = 0;
-  //   wrobot.roll = 0;
-  //   wrobot.height = 5;
-  // }
-}
 
 void head_loop() {
   controlServos.setHeadPosition(90 + wrobot.head);
@@ -665,81 +564,72 @@ void head_loop() {
 void roll_update() {
   roll_angle_deg = imu.getAngleX() * RAD2DEG + rp.offset_roll;
   roll_rate_deg = imu.getGyroXFiltered() * RAD2DEG; // taxa de variação do roll
+
+  roll_angle_f = lpf_roll(roll_angle_deg);
+  roll_rate_f  = lpf_roll_rate(roll_rate_deg);
 }
 
 //Leg movement control
 void leg_loop() {
-  // Serial.print(roll_angle_deg);
-  // Serial.print(",");
-  // Serial.println(roll_rate_deg);
+  // 1. Roll balance (Baseado no IMU X)
+  float roll_setpoint_deg = constrain(ROLL_SETPOINT_PER_UNIT_DEG * (float)wrobot.roll, -ROLL_MAX_DEG, ROLL_MAX_DEG);
+  float roll_cmd_deg = pid_roll_angle(roll_angle_f - roll_setpoint_deg) + pid_roll_gyro(roll_rate_f);
+  roll_cmd_deg = constrain(roll_cmd_deg, -ROLL_MAX_DEG, ROLL_MAX_DEG);
 
-  leg_position_add = pid_roll_angle(lpf_roll(roll_angle_deg)) + pid_roll_gyro(lpf_roll_rate(roll_rate_deg));
+  float delta_y = ROLL_CORRECTION_SIGN * 0.5f * TRACK_WIDTH_M * tanf(roll_cmd_deg * DEG2RAD);
 
-  // 2. Altura
-  float max_height = 15.0f;
-  float max_angle = 90.0f;
-  float flex_per_height = max_angle / max_height; 
+  // 2. Deslocamento X (alvo)
+  float target_x = 0.0f;
 
-  float flex_angle = (max_height - wrobot.height) * flex_per_height;
-  flex_angle = constrain(flex_angle, 0.0f, max_angle);
+  // 3. Altura base Y
+  float base_y = IK_Y_MIN_M + (constrain((float)wrobot.height, 0.0f, LEG_HEIGHT_MAX_UNITS) / LEG_HEIGHT_MAX_UNITS) * LEG_HEIGHT_RANGE_M;
 
-  float max_add = max(0.0f, min(flex_angle, max_angle - flex_angle));
-  leg_position_add = constrain(leg_position_add, -max_add, max_add);
+  // 4. Pitch do corpo (graus)
+#if LEG_PITCH_COMPENSATION
+  float pitch_deg = imu.getAngleY() * RAD2DEG;
+#else
+  float pitch_deg = 0.0f;
+#endif
 
-  float left_leg_flex  = flex_angle - leg_position_add;
-  float right_leg_flex = flex_angle + leg_position_add;
+  // 5. Aplica o roll nas duas pernas PRESERVANDO a diferença entre elas quando uma satura
+  float ly = base_y - delta_y;
+  float ry = base_y + delta_y;
+  float mn = fminf(ly, ry), mx = fmaxf(ly, ry), shift = 0.0f;
+  if (mn < IK_Y_MIN_M)      shift = IK_Y_MIN_M - mn;
+  else if (mx > IK_Y_MAX_M) shift = IK_Y_MAX_M - mx;
+  float left_y  = ly + shift;
+  float right_y = ry + shift;
 
-  
-  // 3. Alvo final (Flexão + Equilíbrio Lateral)
-  // float left_leg_flex  = flex_angle - leg_position_add;
-  // float right_leg_flex = flex_angle + leg_position_add;
+  // 6. Cinemática inversa
+  static float left_ax[2]  = {0.0f, 0.0f};
+  static float right_ax[2] = {0.0f, 0.0f};
+  static bool left_valid = false, right_valid = false;
+  float tmp[2];
 
-  // // Limite de curso (evita partir a peça)
-  // left_leg_flex  = constrain(left_leg_flex, 0, 90);
-  // right_leg_flex = constrain(right_leg_flex, 0, 90);
-
-  int dir_s0 = 1;  // Para dobrar, vai em direção aos 90
-  int dir_s1 = -1; // Para dobrar, desce do 180 em direção aos 90
-  int dir_s2 = 1; // Espelho do S0
-  int dir_s3 = -1;  // Espelho do S1
-
-  controlServos.setLegPosition(0, (0   + (left_leg_flex  * dir_s0)));
-  controlServos.setLegPosition(1, (180 + (left_leg_flex  * dir_s1)));  
-  
-  controlServos.setLegPosition(2, (0 + (right_leg_flex * dir_s2)));
-  controlServos.setLegPosition(3, (180   + (right_leg_flex * dir_s3)));
-}
-
-//Jump control
-void jump_loop() {
-  /*if ((wrobot.dir_last == STOP) && (wrobot.dir == JUMP) && (jump_flag == 0)) {
-    ACC[0] = 0;
-    ACC[1] = 0;
-    Speed[0] = 0;
-    Speed[1] = 0;
-    Position[0] = 2048 + 12 + 8.4 * (80 - 32);
-    Position[1] = 2048 - 12 - 8.4 * (80 - 32);
-    sms_sts.SyncWritePosEx(ID, 2, Position, Speed, ACC);
-
-    jump_flag = 1;
+  if (LeftInverseKinematics(target_x, left_y, pitch_deg, tmp) == 0) {
+    left_ax[0] = tmp[0]; left_ax[1] = tmp[1]; left_valid = true;
   }
-  if (jump_flag > 0) {
-    jump_flag++;
-    if ((jump_flag > 30) && (jump_flag < 35)) {
-      ACC[0] = 0;
-      ACC[1] = 0;
-      Speed[0] = 0;
-      Speed[1] = 0;
-      Position[0] = 2048 + 12 + 8.4 * (40 - 32);
-      Position[1] = 2048 - 12 - 8.4 * (40 - 32);
-      sms_sts.SyncWritePosEx(ID, 2, Position, Speed, ACC);
+  if (RightInverseKinematics(target_x, right_y, pitch_deg, tmp) == 0) {
+    right_ax[0] = tmp[0]; right_ax[1] = tmp[1]; right_valid = true;
+  }
+  if (!left_valid || !right_valid) return;  // ainda sem solução válida: não mexe nos servos
 
-      jump_flag = 40;
-    }
-    if (jump_flag > 200) {
-      jump_flag = 0;  //Ready to jump again
-    }
-  }*/
+  // 7. Acionamento dos servos
+  const int dir_s0 = 1;   // S3 é o espelho de S0
+  const int dir_s1 = -1;  // S2 é o espelho de S1
+  const int dir_s2 = 1;
+  const int dir_s3 = -1;
+
+  float posLeg0 = 0   + (constrain(right_ax[1], 0.0f, 90.0f) * dir_s0);
+  float posLeg1 = 180 + (constrain(right_ax[0], 0.0f, 90.0f) * dir_s1);
+  float posLeg2 = 0   + (constrain(left_ax[0],  0.0f, 90.0f) * dir_s2);
+  float posLeg3 = 180 + (constrain(left_ax[1],  0.0f, 90.0f) * dir_s3);
+
+  controlServos.setLegPosition(0, posLeg0);
+  controlServos.setLegPosition(1, posLeg1);
+
+  controlServos.setLegPosition(2, posLeg2);
+  controlServos.setLegPosition(3, posLeg3);
 }
 
 //yaw axis steering control
@@ -747,18 +637,6 @@ void yaw_loop() {
   //YAW_output = 0.03*(YAW_Kp*YAW_angle_total + YAW_Kd*YAW_gyro);
   yaw_angle_addup();
 
-  //--- Rampa de giro + freio ativo ------------------------------------------
-  // Mesmo problema do avanço: wrobot.joyx pula direto pro valor máximo assim
-  // que o botão/joystick é acionado, e esse valor bruto é acumulado todo
-  // ciclo em YAW_angle_total (sem nenhum limite de taxa). Isso pede uma
-  // guinada agressiva instantaneamente, o que desestabiliza o equilíbrio
-  // (a guinada empurra torque diferente em cada roda) exatamente como
-  // acontecia ao segurar o forward.
-  //
-  // joyx_ramped segue wrobot.joyx suavemente e é isso que alimenta o
-  // acumulador de yaw abaixo. Se a velocidade de giro real (YAW_gyro)
-  // ultrapassar YAW_BRAKE_LIMIT, reduzimos joyx_ramped a cada ciclo — um
-  // freio ativo antes do robô perder o equilíbrio, igual ao do avanço.
   if (joyx_ramped < wrobot.joyx) {
     joyx_ramped = min((float)wrobot.joyx, joyx_ramped + JOYX_RAMP_STEP);
   } else if (joyx_ramped > wrobot.joyx) {
@@ -782,14 +660,6 @@ void web_loop() {
   web_sockets_client_loop();  // The websocket client continuously makes requests.
   rp.spinOnce();              //Update the control information returned by the web end
 }
-
-// void sendToHead(int status) {
-//   outgoing_to_face.battery_voltage = rp.battery_voltage;
-//   outgoing_to_face.robot_angle = LQR_angle * RAD2DEG;
-//   outgoing_to_face.status = status;
-
-//   esp_now_send(faceAddress, (uint8_t *) &outgoing_to_face, sizeof(outgoing_to_face));
-// }
 
 //The yaw axis Angle accumulation function
 void yaw_angle_addup() {
@@ -889,65 +759,7 @@ void bat_check() {
 //   float v = rp.battery_voltage;
 //   if (v <= 7.2f) {
 //     target_blinks = 0; // off
-//   } else if (v > 8.0f) {
-//     target_blinks = 5; // full
-//   } else {
-//     float ratio = (v - 7.2f) / (8.0f - 7.2f); // 0..1
-//     // map ratio to 1..4
-//     uint8_t mapped = 1 + (uint8_t)(ratio * 4.0f);
-//     if (mapped > 4) mapped = 4;
-//     target_blinks = mapped;
-//   }
-
-//   unsigned long now = millis();
-
-//   // if no blinks required, ensure LED off and reset state
-//   if (target_blinks == 0) {
-//     digitalWrite(LED_BAT, LOW);
-//     in_sequence = false;
-//     blink_index = 0;
-//     led_on = false;
-//     seq_pause_ts = now;
-//     return;
-//   }
-
-//   // If not in sequence, wait for pause then start
-//   if (!in_sequence) {
-//     if (now - seq_pause_ts >= pause_between_sequences_ms) {
-//       in_sequence = true;
-//       blink_index = 0;
-//       led_on = false;
-//       last_ts = now;
-//     } else {
-//       digitalWrite(LED_BAT, LOW);
-//       return;
-//     }
-//   }
-
-//   // In sequence: toggle LED according to durations
-//   if (!led_on) {
-//     // currently off; time to turn on for next blink?
-//     if (now - last_ts >= blink_off_ms) {
-//       // start ON period
-//       digitalWrite(LED_BAT, HIGH);
-//       led_on = true;
-//       last_ts = now;
-//     }
-//   } else {
-//     // currently on; check if ON period elapsed
-//     if (now - last_ts >= blink_on_ms) {
-//       digitalWrite(LED_BAT, LOW);
-//       led_on = false;
-//       last_ts = now;
-//       blink_index++;
-//       if (blink_index >= target_blinks) {
-//         // finished sequence
-//         in_sequence = false;
-//         seq_pause_ts = now;
-//         blink_index = 0;
-//       }
-//     }
-//   }
+//   } else q
 }
 
 //Generate a one-second tick
@@ -1016,13 +828,8 @@ void displayControlTask(void * pvParameters) {
       }
     }
 
-
     unsigned long frameStart = millis();
 
-    // Enquanto o IMU estiver calibrando, isso tem prioridade sobre tudo o
-    // mais — sem essa checagem, este loop sobrescreve FACE_CALIBRATING com
-    // o status normal/erro quase que instantaneamente, e o estado nunca
-    // chega a aparecer na tela.
     if (imuCalibrating) {
       display.setStatus(rp.battery_voltage, FACE_CALIBRATING);
     } else if(rp.uncontrollable != 0) {
@@ -1036,28 +843,10 @@ void displayControlTask(void * pvParameters) {
     }
     display.drawFace();
 
-#if DISPLAY_DEBUG_TIMING
-    static unsigned long lastDebugPrint = 0;
-    if (millis() - lastDebugPrint >= 1000) {
-      lastDebugPrint = millis();
-      Serial.print("[display] push=");
-      Serial.print(display.getLastPushDurationMs());
-      Serial.println("ms");
-    }
-#endif
-
-    // Pacing manual: calcula quanto falta para completar o período-alvo e
-    // dorme só esse tanto. Diferente de vTaskDelayUntil(), isto NUNCA deixa
-    // de ceder CPU — se o quadro atual estourou o orçamento (I2C mais lento
-    // que o previsto), simplesmente dormimos o mínimo de 1 tick em vez de
-    // tentar "recuperar o atraso" ficando em loop sem dormir. Rodar sem
-    // nunca dormir mata a task IDLE do FreeRTOS no core 0 (que alimenta o
-    // Task Watchdog do ESP32) e derruba o chip sozinho depois de alguns
-    // segundos — foi exatamente isso que causava os reinícios.
     long elapsed = (long)(millis() - frameStart);
     long remaining = (long)DISPLAY_FRAME_INTERVAL_MS - elapsed;
     if (remaining < (long)portTICK_PERIOD_MS) {
-      remaining = portTICK_PERIOD_MS; // garante pelo menos 1 tick de folga sempre
+      remaining = portTICK_PERIOD_MS;
     }
     vTaskDelay(pdMS_TO_TICKS(remaining));
   }
