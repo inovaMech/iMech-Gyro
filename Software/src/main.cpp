@@ -73,15 +73,15 @@ MagneticSensorI2C sensor2 = MagneticSensorI2C(AS5600_I2C);
 
 // ATUAL
 PIDController pid_angle{ .P = 30, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
-PIDController pid_gyro{ .P = 4, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
+PIDController pid_gyro{ .P = 2, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_distance{ .P = 0.6, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };
 PIDController pid_speed{ .P = 0.08, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_angle{ .P = 1, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_yaw_gyro{ .P = 0.04, .I = 0, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_lqr_u{ .P = 1, .I = 15, .D = 0, .ramp = 100000, .limit = 8 };
 PIDController pid_zeropoint{ .P = 0.00003508771, .I = 0, .D = 0, .ramp = 100000, .limit = 4 };//0.00003508771f
-PIDController pid_roll_angle{ .P = 0.5, .I = 0, .D = 0, .ramp = 100000, .limit = 12 };
-PIDController pid_roll_gyro{ .P = 0.03, .I = 0, .D = 0, .ramp = 100000, .limit = 6 };
+PIDController pid_roll_angle{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 12 };
+PIDController pid_roll_gyro{ .P = 0, .I = 0, .D = 0, .ramp = 100000, .limit = 6 };
 
 //Low pass filter instance
 LowPassFilter lpf_joyy{ .Tf = 0.2 };
@@ -198,7 +198,7 @@ const float TRACK_WIDTH_M = 0.1212f;     // distancia entre centros dos pneus
 const float ROLL_MAX_DEG = 12.0f;        // correcao maxima de roll 
 
 const float ROLL_CORRECTION_SIGN = 1.0f;
-
+const float ROLL_MOUNT_OFFSET_DEG = 177.75f;
 const float ROLL_SETPOINT_PER_UNIT_DEG = 0.0f;
 
 const float LEG_HEIGHT_MAX_UNITS = 15.0f;
@@ -561,8 +561,14 @@ void head_loop() {
   controlServos.setHeadPosition(90 + wrobot.head);
 }
 
+static inline float wrap180(float a) {
+  while (a >  180.0f) a -= 360.0f;
+  while (a < -180.0f) a += 360.0f;
+  return a;
+}
+
 void roll_update() {
-  roll_angle_deg = imu.getAngleX() * RAD2DEG + rp.offset_roll;
+  roll_angle_deg = wrap180(imu.getAngleX() * RAD2DEG + ROLL_MOUNT_OFFSET_DEG + rp.offset_roll);
   roll_rate_deg = imu.getGyroXFiltered() * RAD2DEG; // taxa de variação do roll
 
   roll_angle_f = lpf_roll(roll_angle_deg);
@@ -575,6 +581,16 @@ void leg_loop() {
   float roll_setpoint_deg = constrain(ROLL_SETPOINT_PER_UNIT_DEG * (float)wrobot.roll, -ROLL_MAX_DEG, ROLL_MAX_DEG);
   float roll_cmd_deg = pid_roll_angle(roll_angle_f - roll_setpoint_deg) + pid_roll_gyro(roll_rate_f);
   roll_cmd_deg = constrain(roll_cmd_deg, -ROLL_MAX_DEG, ROLL_MAX_DEG);
+
+  // Zona morta suave: ignora ruído pequeno sem criar degrau
+  const float ROLL_DEADBAND_DEG = 0.3f;
+  roll_cmd_deg = copysignf(fmaxf(fabsf(roll_cmd_deg) - ROLL_DEADBAND_DEG, 0.0f), roll_cmd_deg);
+
+  // Limite de variação por ciclo (evita saltos nos servos)
+  static float roll_cmd_prev = 0.0f;
+  const float ROLL_SLEW_DEG = 1.0f;
+  roll_cmd_deg = constrain(roll_cmd_deg, roll_cmd_prev - ROLL_SLEW_DEG, roll_cmd_prev + ROLL_SLEW_DEG);
+  roll_cmd_prev = roll_cmd_deg;
 
   float delta_y = ROLL_CORRECTION_SIGN * 0.5f * TRACK_WIDTH_M * tanf(roll_cmd_deg * DEG2RAD);
 
@@ -620,16 +636,22 @@ void leg_loop() {
   const int dir_s2 = 1;
   const int dir_s3 = -1;
 
-  float posLeg0 = 0   + (constrain(right_ax[1], 0.0f, 90.0f) * dir_s0);
-  float posLeg1 = 180 + (constrain(right_ax[0], 0.0f, 90.0f) * dir_s1);
-  float posLeg2 = 0   + (constrain(left_ax[0],  0.0f, 90.0f) * dir_s2);
-  float posLeg3 = 180 + (constrain(left_ax[1],  0.0f, 90.0f) * dir_s3);
+  float posLeg0 = 0   + (constrain(right_ax[0], 0.0f, 90.0f) * dir_s0);
+  float posLeg1 = 180 + (constrain(right_ax[1], 0.0f, 90.0f) * dir_s1);
+  float posLeg2 = 0   + (constrain(left_ax[1],  0.0f, 90.0f) * dir_s2);
+  float posLeg3 = 180 + (constrain(left_ax[0],  0.0f, 90.0f) * dir_s3);
 
   controlServos.setLegPosition(0, posLeg0);
   controlServos.setLegPosition(1, posLeg1);
 
   controlServos.setLegPosition(2, posLeg2);
   controlServos.setLegPosition(3, posLeg3);
+
+  // static unsigned long t_dbg = 0;
+  // if (millis() - t_dbg > 100) {
+  //   t_dbg = millis();
+  //   Serial.printf("%.2f,%.2f,%.2f,%.2f\n", roll_angle_f, roll_rate_f, roll_cmd_deg, delta_y * 1000.0f);
+  // }
 }
 
 //yaw axis steering control

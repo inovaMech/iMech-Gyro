@@ -1,5 +1,12 @@
 #include <IMU.h>
 
+// Normaliza um ângulo (rad) para [-PI, PI]
+static inline float wrapPi(float a) {
+    while (a >  PI) a -= 2.0f * PI;
+    while (a < -PI) a += 2.0f * PI;
+    return a;
+}
+
 IMU::IMU(TwoWire *i2c) {
     angleX = 0;
     angleY = 0;
@@ -18,6 +25,7 @@ IMU::IMU(TwoWire *i2c) {
     gyroZoffset = 0;
     
     lastMpuUpdateTime = 0;
+    imuInitialized = false;
 
     mpu9250.setWire(i2c);
 }
@@ -56,13 +64,14 @@ void IMU::updateMPU() {
     float aY = mpu9250.accelY();
     float aZ = mpu9250.accelZ();
 
-    gyroX = (mpu9250.gyroX() - gyroXoffset) * DEG2RAD;
+    gyroX = IMU_GYRO_X_SIGN * (mpu9250.gyroX() - gyroXoffset) * DEG2RAD;
     gyroY = (mpu9250.gyroY() - gyroYoffset) * DEG2RAD;
     gyroZ = (mpu9250.gyroZ() - gyroZoffset) * DEG2RAD;
 
     // Elimina vibração de alta frequência dos motores
     // Tf=0.05s → corte em ~3.2Hz, muito abaixo da freq. de vibração dos motores
     static float aX_f = 0, aY_f = 0, aZ_f = 0;
+    if (!imuInitialized) { aX_f = aX; aY_f = aY; aZ_f = aZ; }  // semente: evita partir de 0
     
     unsigned long now = micros();
     float dt = (now - lastMpuUpdateTime) / 1000000.0f;
@@ -103,7 +112,17 @@ void IMU::updateMPU() {
 
     // angleX = gyroCoef * (angleX + gyroX_f * dt) + accCoef * accAngleX;
     // angleY = gyroCoef * (angleY + gyroY_f * dt) + accCoef * accAngleY;
-    angleX = alpha * (angleX + gyroX_f * dt) + (1.0f-alpha) * accAngleX;
+    // Roll (X): atan2(aY, aZ) vai de -PI a PI e SALTA em ±180°. O filtro antigo
+    // (alpha*pred + (1-alpha)*acc) tratava esse salto como uma mudança real de ~360°
+    // e arrastava o ângulo lentamente passando por 0. Aqui o erro de correção é
+    // normalizado para [-PI, PI], então o filtro sempre corrige pelo caminho curto.
+    if (!imuInitialized) {
+        angleX = accAngleX;              // parte do ângulo real, não de 0
+        imuInitialized = true;
+    } else {
+        float predX = wrapPi(angleX + gyroX_f * dt);
+        angleX = wrapPi(predX + (1.0f - alpha) * wrapPi(accAngleX - predX));
+    }
     angleY = alpha * (angleY + gyroY_f * dt) + (1.0f-alpha) * accAngleY;
 
     angleZ += gyroZ_f * dt;
@@ -144,4 +163,3 @@ float IMU::getGyroYFiltered() {
 float IMU::getGyroZFiltered() { 
   return gyroZ_f; 
 }
-
