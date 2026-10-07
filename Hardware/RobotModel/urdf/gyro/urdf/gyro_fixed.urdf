@@ -1,0 +1,1232 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="gyro">
+  <material name="silver">
+    <color rgba="0.700 0.700 0.700 1.000" />
+  </material>
+  <link name="base_link">
+    <inertial>
+      <origin rpy="0 0 0" xyz="1.4470885583151016e-05 -4.726822019804899e-06 0.0027335434222448864" />
+      <mass value="0.2757333860402999" />
+      <inertia ixx="0.000521" ixy="-0" ixz="0" iyy="0.000358" iyz="-0" izz="0.000878" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/base_link.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0 0 0" />
+      <geometry>
+        <mesh filename="../meshes/base_link.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="motherboardbracket_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.024246092973352607 -0.028999638963016754 0.020643638144594783" />
+      <mass value="0.08281934742335544" />
+      <inertia ixx="4.4e-05" ixy="-0" ixz="-0" iyy="2.8e-05" iyz="-0" izz="6.7e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.024504 -0.028999 -0.005" />
+      <geometry>
+        <mesh filename="../meshes/motherboardbracket_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.024504 -0.028999 -0.005" />
+      <geometry>
+        <mesh filename="../meshes/motherboardbracket_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="M90S4_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-3.013225453457613e-07 -0.007802795658155379 0.013491387899011184" />
+      <mass value="0.05767001974228059" />
+      <inertia ixx="6e-06" ixy="0" ixz="0" iyy="3e-06" iyz="0" izz="4e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.026915 -0.065357 -0.00235" />
+      <geometry>
+        <mesh filename="../meshes/M90S4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.026915 -0.065357 -0.00235" />
+      <geometry>
+        <mesh filename="../meshes/M90S4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="M90S1_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-2.992796467871095e-07 -0.0078027955843450805 0.013491387881525768" />
+      <mass value="0.057670019742280636" />
+      <inertia ixx="6e-06" ixy="0" ixz="0" iyy="3e-06" iyz="0" izz="4e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.026675 -0.065357 -0.00235" />
+      <geometry>
+        <mesh filename="../meshes/M90S1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.026675 -0.065357 -0.00235" />
+      <geometry>
+        <mesh filename="../meshes/M90S1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="M90S2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-2.9439250758336866e-07 0.0078037146760763995 0.013491387899320565" />
+      <mass value="0.05767001974228057" />
+      <inertia ixx="6e-06" ixy="0" ixz="-0" iyy="3e-06" iyz="-0" izz="4e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.026925 0.06536 -0.0025" />
+      <geometry>
+        <mesh filename="../meshes/M90S2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.026925 0.06536 -0.0025" />
+      <geometry>
+        <mesh filename="../meshes/M90S2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="M90S3_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-2.963932665828173e-07 0.00780371463220092 0.013491387899322064" />
+      <mass value="0.05767001974228065" />
+      <inertia ixx="6e-06" ixy="0" ixz="-0" iyy="3e-06" iyz="-0" izz="4e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.026915 0.06536 -0.0025" />
+      <geometry>
+        <mesh filename="../meshes/M90S3_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.026915 0.06536 -0.0025" />
+      <geometry>
+        <mesh filename="../meshes/M90S3_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="mg90arm2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0036074730494151178 0.00022983855916265672 -0.004410189571319593" />
+      <mass value="0.002078077494416358" />
+      <inertia ixx="6.92692e-08" ixy="0" ixz="0" iyy="6.92692e-08" iyz="0" izz="6.92692e-08" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.026675 -0.076857 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.026675 -0.076857 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="mg90arm1_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.003641663735163756 0.0002298385063243119 -0.0043824925554909215" />
+      <mass value="0.0020780775384285134" />
+      <inertia ixx="6.92693e-08" ixy="0" ixz="0" iyy="6.92693e-08" iyz="0" izz="6.92693e-08" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.026915 -0.076857 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.026915 -0.076857 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="mg90arm4_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0036483542880832893 -0.0002289198387037672 -0.004376924735104218" />
+      <mass value="0.002078077560125379" />
+      <inertia ixx="6.92693e-08" ixy="0" ixz="0" iyy="6.92693e-08" iyz="0" izz="6.92693e-08" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.026915 0.07686 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.026915 0.07686 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="mg90arm4_2">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.003586406863552768 -0.00022891949306341752 -0.00442733957369335" />
+      <mass value="0.002078077560125379" />
+      <inertia ixx="6.92693e-08" ixy="0" ixz="0" iyy="6.92693e-08" iyz="0" izz="6.92693e-08" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.026925 0.07686 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm4_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.026925 0.07686 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/mg90arm4_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.013502253602465146 -0.0017667217847837924 -0.018302297521159756" />
+      <mass value="0.021968522651796836" />
+      <inertia ixx="3.05088e-06" ixy="-5.82343e-23" ixz="-1.93484e-06" iyy="4e-06" iyz="-3.08361e-22" izz="2.08346e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.026915 0.07866 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/pole2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.026915 0.07866 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/pole2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole4inverso4_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.013731064016067118 -0.0044319058710660525 -0.018126379524409885" />
+      <mass value="0.022009368682693944" />
+      <inertia ixx="3.05088e-06" ixy="-5.82343e-23" ixz="1.93484e-06" iyy="4e-06" iyz="3.08361e-22" izz="2.08346e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.026925 0.07866 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/pole4inverso4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.026925 0.07866 -0.01105" />
+      <geometry>
+        <mesh filename="../meshes/pole4inverso4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole4_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.013434168300295785 0.0017233458691758158 -0.018041517687115254" />
+      <mass value="0.021573271424317662" />
+      <inertia ixx="3.05088e-06" ixy="5.82343e-23" ixz="-1.93484e-06" iyy="4e-06" iyz="3.08361e-22" izz="2.08346e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.026915 -0.078657 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/pole4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.026915 -0.078657 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/pole4_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole2inverso1_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.013721809526392337 0.004432824961188547 -0.018133398477156344" />
+      <mass value="0.02200936868432008" />
+      <inertia ixx="3.05088e-06" ixy="5.82343e-23" ixz="1.93484e-06" iyy="4e-06" iyz="-3.08361e-22" izz="2.08346e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.026675 -0.078657 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/pole2inverso1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.026675 -0.078657 -0.0109" />
+      <geometry>
+        <mesh filename="../meshes/pole2inverso1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="loamcakev2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.04403888377298175 0.06566131498534837 0.019215384021217134" />
+      <mass value="0.36249807887637475" />
+      <inertia ixx="0.001003" ixy="1e-06" ixz="1.7e-05" iyy="0.00064" iyz="1e-06" izz="0.001568" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.046505 0.06441 -0.005" />
+      <geometry>
+        <mesh filename="../meshes/loamcakev2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.046505 0.06441 -0.005" />
+      <geometry>
+        <mesh filename="../meshes/loamcakev2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="basecomponentesv2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.040230444769680414 0.06377208288175791 0.0009368379733007276" />
+      <mass value="0.10611275044328938" />
+      <inertia ixx="0.000248" ixy="0" ixz="0" iyy="7.854e-05" iyz="0" izz="0.000325" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.044912 0.063859 -0.041" />
+      <geometry>
+        <mesh filename="../meshes/basecomponentesv2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.044912 0.063859 -0.041" />
+      <geometry>
+        <mesh filename="../meshes/basecomponentesv2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="iMech_Gyro_tampa_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0416800730519033 0.06384512594231408 0.015903394605030048" />
+      <mass value="0.24159699989815317" />
+      <inertia ixx="0.000547" ixy="-0" ixz="3e-06" iyy="0.000195" iyz="-0" izz="0.000706" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.044912 0.063859 -0.043" />
+      <geometry>
+        <mesh filename="../meshes/iMech_Gyro_tampa_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.044912 0.063859 -0.043" />
+      <geometry>
+        <mesh filename="../meshes/iMech_Gyro_tampa_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="M90S5_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.004941677720758859 2.1750503184201324e-05 0.019303257496334533" />
+      <mass value="0.05767001974414919" />
+      <inertia ixx="4e-06" ixy="0" ixz="0" iyy="6e-06" iyz="-0" izz="3e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.004602 9e-06 -0.069" />
+      <geometry>
+        <mesh filename="../meshes/M90S5_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.004602 9e-06 -0.069" />
+      <geometry>
+        <mesh filename="../meshes/M90S5_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="HEADBASE_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.011930130472566108 0.00010035569378222882 0.0018955003195824521" />
+      <mass value="0.1458472044824528" />
+      <inertia ixx="7.5e-05" ixy="-0" ixz="3e-06" iyy="7.1e-05" iyz="-0" izz="0.000123" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.013152 4.7e-05 -0.0805" />
+      <geometry>
+        <mesh filename="../meshes/HEADBASE_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.013152 4.7e-05 -0.0805" />
+      <geometry>
+        <mesh filename="../meshes/HEADBASE_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="PLATE_ULTRASONIC_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0004494734730993155 0.023100532167344447 0.01426900238897462" />
+      <mass value="0.01839351847478991" />
+      <inertia ixx="6e-06" ixy="0" ixz="0" iyy="2.04e-06" iyz="0" izz="4e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.03533 0.023442 -0.077004" />
+      <geometry>
+        <mesh filename="../meshes/PLATE_ULTRASONIC_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.03533 0.023442 -0.077004" />
+      <geometry>
+        <mesh filename="../meshes/PLATE_ULTRASONIC_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="HEADLID_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.029501723364144056 0.0285150696499437 0.006326057672197585" />
+      <mass value="0.08157947139300775" />
+      <inertia ixx="4.1e-05" ixy="-0" ixz="-0" iyy="3.4e-05" iyz="0" izz="7.2e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.024655 0.028669 -0.100375" />
+      <geometry>
+        <mesh filename="../meshes/HEADLID_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.024655 0.028669 -0.100375" />
+      <geometry>
+        <mesh filename="../meshes/HEADLID_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoio1_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.018364839684223914 -0.0025117365598239516 -0.021861531819536012" />
+      <mass value="0.04222466738231145" />
+      <inertia ixx="7e-06" ixy="-0" ixz="-2e-06" iyy="7e-06" iyz="0" izz="6e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.040745 0.078677 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoio1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.040745 0.078677 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoio1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoio2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.018645634409843327 -0.0020860677666037636 -0.021640901303606026" />
+      <mass value="0.0422502246792756" />
+      <inertia ixx="7e-06" ixy="-0" ixz="2e-06" iyy="7e-06" iyz="0" izz="7e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.040755 0.078677 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoio2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.040755 0.078677 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoio2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoioinverso2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.01836875260402107 0.0023943195839270376 -0.021795051354466115" />
+      <mass value="0.0420178814729636" />
+      <inertia ixx="7e-06" ixy="0" ixz="-2e-06" iyy="7e-06" iyz="-0" izz="6e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.040745 -0.078657 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoioinverso2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.040745 -0.078657 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoioinverso2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoio5_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.018398287331885727 0.00180808078949371 -0.02177964611260386" />
+      <mass value="0.04206622294983227" />
+      <inertia ixx="7e-06" ixy="0" ixz="2e-06" iyy="7e-06" iyz="-0" izz="6e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.040755 -0.078657 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoio5_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.040755 -0.078657 -0.023826" />
+      <geometry>
+        <mesh filename="../meshes/poleapoio5_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoiolink4mm_2">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0047385443615847594 0.003114359351640436 -0.004088467420366933" />
+      <mass value="0.007787223488873015" />
+      <inertia ixx="3.73787e-07" ixy="0" ixz="0" iyy="3.73787e-07" iyz="0" izz="3.73787e-07" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.062835 0.078677 0.004164" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink4mm_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.062835 0.078677 0.004164" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink4mm_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoiolink1_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.004390320882415789 -0.00346316626018707 -0.00378504948816415" />
+      <mass value="0.008695798075203674" />
+      <inertia ixx="4.17398e-07" ixy="0" ixz="0" iyy="4.17398e-07" iyz="0" izz="4.17398e-07" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.06319 0.08466 0.003888" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.06319 0.08466 0.003888" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoiolink4mm_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.004748956196892369 0.0030973594835796286 -0.004076563944142479" />
+      <mass value="0.007787223488873015" />
+      <inertia ixx="3.73787e-07" ixy="0" ixz="0" iyy="3.73787e-07" iyz="0" izz="3.73787e-07" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.062952 -0.084657 0.004079" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink4mm_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.062952 -0.084657 0.004079" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink4mm_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="poleapoiolink1_2">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.004365752942918279 -0.0034631694059087392 -0.0038140286490554436" />
+      <mass value="0.008695798075203674" />
+      <inertia ixx="4.17398e-07" ixy="0" ixz="0" iyy="4.17398e-07" iyz="0" izz="4.17398e-07" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.062918 -0.078657 0.004099" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink1_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.062918 -0.078657 0.004099" />
+      <geometry>
+        <mesh filename="../meshes/poleapoiolink1_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="motor2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.0008147420574433066 0.009738502470144551 -0.007552005327785799" />
+      <mass value="0.051248396072803494" />
+      <inertia ixx="4e-06" ixy="0" ixz="0" iyy="5e-06" iyz="-0" izz="4e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.001246 -0.053657 0.083175" />
+      <geometry>
+        <mesh filename="../meshes/motor2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.001246 -0.053657 0.083175" />
+      <geometry>
+        <mesh filename="../meshes/motor2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="basepneu2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-4.803749582981231e-07 -0.0069335915861068464 2.679175092473729e-07" />
+      <mass value="0.10442788176040836" />
+      <inertia ixx="2.7e-05" ixy="-0" ixz="-0" iyy="5e-05" iyz="-0" izz="2.7e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-4.6e-05 -0.072807 0.09107" />
+      <geometry>
+        <mesh filename="../meshes/basepneu2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-4.6e-05 -0.072807 0.09107" />
+      <geometry>
+        <mesh filename="../meshes/basepneu2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="wheelHub1_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.00047525027669381774 0.0003771116050921425 -0.0005111603746946192" />
+      <mass value="0.03969822221941532" />
+      <inertia ixx="8e-06" ixy="0" ixz="0" iyy="1.5e-05" iyz="0" izz="7.14e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-4.6e-05 -0.079007 0.09107" />
+      <geometry>
+        <mesh filename="../meshes/wheelHub1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-4.6e-05 -0.079007 0.09107" />
+      <geometry>
+        <mesh filename="../meshes/wheelHub1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole315cm_2">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.03721253801785876 -0.017785496802630578 -0.05144034880340791" />
+      <mass value="0.060823174406339255" />
+      <inertia ixx="5.6e-05" ixy="-1.2e-05" ixz="-3.4e-05" iyy="7.5e-05" iyz="-1.6e-05" izz="3.3e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.062952 -0.078657 0.004079" />
+      <geometry>
+        <mesh filename="../meshes/pole315cm_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.062952 -0.078657 0.004079" />
+      <geometry>
+        <mesh filename="../meshes/pole315cm_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole4bearing71_2">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.02873512023189555 0.0032777894827054482 0.03969144660516165" />
+      <mass value="0.041109562887990767" />
+      <inertia ixx="3.80037e-05" ixy="0" ixz="2.69949e-05" iyy="5.8e-05" iyz="0" izz="2.00071e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-4.6e-05 -0.085657 0.09107" />
+      <geometry>
+        <mesh filename="../meshes/pole4bearing71_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-4.6e-05 -0.085657 0.09107" />
+      <geometry>
+        <mesh filename="../meshes/pole4bearing71_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="motor2_2">
+    <inertial>
+      <origin rpy="0 0 0" xyz="0.007425844718156576 -0.009737599822697313 0.0015972706827910577" />
+      <mass value="0.051248396072803494" />
+      <inertia ixx="4e-06" ixy="-0" ixz="0" iyy="5e-06" iyz="0" izz="4e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="0.007548 0.053677 0.092223" />
+      <geometry>
+        <mesh filename="../meshes/motor2_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="0.007548 0.053677 0.092223" />
+      <geometry>
+        <mesh filename="../meshes/motor2_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="basepneu1_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-7.997189213631998e-08 0.006934494190145454 1.884952671726836e-07" />
+      <mass value="0.013302914873933973" />
+      <inertia ixx="3.06e-06" ixy="0" ixz="0" iyy="6e-06" iyz="0" izz="3e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.000353 0.072827 0.090971" />
+      <geometry>
+        <mesh filename="../meshes/basepneu1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.000353 0.072827 0.090971" />
+      <geometry>
+        <mesh filename="../meshes/basepneu1_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="wheelHubV2_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.0004929194551327021 -0.00037636274003259584 0.0004933891759963671" />
+      <mass value="0.03969800851803844" />
+      <inertia ixx="8e-06" ixy="0" ixz="0" iyy="1.5e-05" iyz="0" izz="7.14e-06" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.000353 0.079027 0.090971" />
+      <geometry>
+        <mesh filename="../meshes/wheelHubV2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.000353 0.079027 0.090971" />
+      <geometry>
+        <mesh filename="../meshes/wheelHubV2_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole315cm_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.03715765032627067 0.017786404059165144 -0.05147973599161602" />
+      <mass value="0.060823174406339255" />
+      <inertia ixx="5.6e-05" ixy="1.2e-05" ixz="-3.4e-05" iyy="7.5e-05" iyz="1.6e-05" izz="3.3e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.06319 0.078677 0.003888" />
+      <geometry>
+        <mesh filename="../meshes/pole315cm_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.06319 0.078677 0.003888" />
+      <geometry>
+        <mesh filename="../meshes/pole315cm_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <link name="pole4bearing71_1">
+    <inertial>
+      <origin rpy="0 0 0" xyz="-0.028837129038973834 -0.003276881860733022 0.0396162523674297" />
+      <mass value="0.041109562887990767" />
+      <inertia ixx="3.80037e-05" ixy="0" ixz="2.69949e-05" iyy="5.8e-05" iyz="0" izz="2.00071e-05" />
+    </inertial>
+    <visual>
+      <origin rpy="0 0 0" xyz="-0.000353 0.085677 0.090971" />
+      <geometry>
+        <mesh filename="../meshes/pole4bearing71_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="silver" />
+    </visual>
+    <collision>
+      <origin rpy="0 0 0" xyz="-0.000353 0.085677 0.090971" />
+      <geometry>
+        <mesh filename="../meshes/pole4bearing71_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </collision>
+  </link>
+  <joint name="rigid_01" type="fixed">
+    <origin rpy="0 0 0" xyz="0.024504 0.028999 0.005" />
+    <parent link="base_link" />
+    <child link="motherboardbracket_1" />
+  </joint>
+  <joint name="rigid_02" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.026915 0.065357 0.00235" />
+    <parent link="base_link" />
+    <child link="M90S4_1" />
+  </joint>
+  <joint name="rigid_03" type="fixed">
+    <origin rpy="0 0 0" xyz="0.026675 0.065357 0.00235" />
+    <parent link="base_link" />
+    <child link="M90S1_1" />
+  </joint>
+  <joint name="rigid_04" type="fixed">
+    <origin rpy="0 0 0" xyz="0.026925 -0.06536 0.0025" />
+    <parent link="base_link" />
+    <child link="M90S2_1" />
+  </joint>
+  <joint name="rigid_05" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.026915 -0.06536 0.0025" />
+    <parent link="base_link" />
+    <child link="M90S3_1" />
+  </joint>
+  <joint name="servo_M90S1" type="revolute">
+    <origin rpy="0 0 0" xyz="0 0.0115 0.00855" />
+    <parent link="M90S1_1" />
+    <child link="mg90arm2_1" />
+    <axis xyz="0 1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="10" />
+  </joint>
+  <joint name="servo_M90S4" type="revolute">
+    <origin rpy="0 0 0" xyz="0 0.0115 0.00855" />
+    <parent link="M90S4_1" />
+    <child link="mg90arm1_1" />
+    <axis xyz="0 1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="10" />
+  </joint>
+  <joint name="servo_M90S3" type="revolute">
+    <origin rpy="0 0 0" xyz="0 -0.0115 0.00855" />
+    <parent link="M90S3_1" />
+    <child link="mg90arm4_1" />
+    <axis xyz="0 -1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="10" />
+  </joint>
+  <joint name="servo_M90S2" type="revolute">
+    <origin rpy="0 0 0" xyz="0 -0.0115 0.00855" />
+    <parent link="M90S2_1" />
+    <child link="mg90arm4_2" />
+    <axis xyz="0 -1 0" />
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="10" />
+  </joint>
+  <joint name="rigid_10" type="fixed">
+    <origin rpy="0 0 0" xyz="0 -0.0018 0" />
+    <parent link="mg90arm4_1" />
+    <child link="pole2_1" />
+  </joint>
+  <joint name="rigid_11" type="fixed">
+    <origin rpy="0 0 0" xyz="0 -0.0018 0" />
+    <parent link="mg90arm4_2" />
+    <child link="pole4inverso4_1" />
+  </joint>
+  <joint name="rigid_12" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0.0018 0" />
+    <parent link="mg90arm1_1" />
+    <child link="pole4_1" />
+  </joint>
+  <joint name="rigid_13" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0.0018 0" />
+    <parent link="mg90arm2_1" />
+    <child link="pole2inverso1_1" />
+  </joint>
+  <joint name="rigid_14" type="fixed">
+    <origin rpy="0 0 0" xyz="0.046505 -0.06441 0.005" />
+    <parent link="base_link" />
+    <child link="loamcakev2_1" />
+  </joint>
+  <joint name="rigid_15" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.001593 0.000551 0.036" />
+    <parent link="loamcakev2_1" />
+    <child link="basecomponentesv2_1" />
+  </joint>
+  <joint name="rigid_16" type="fixed">
+    <origin rpy="0 0 0" xyz="0 0 0.002" />
+    <parent link="basecomponentesv2_1" />
+    <child link="iMech_Gyro_tampa_1" />
+  </joint>
+  <joint name="servo_head_M90S5" type="revolute">
+    <origin rpy="0 0 0" xyz="-0.04031 0.06385 0.026" />
+    <parent link="iMech_Gyro_tampa_1" />
+    <child link="M90S5_1" />
+    <axis xyz="0 0 1" />
+    <limit lower="-1.5708" upper="1.5708" effort="0.2" velocity="10" />
+  </joint>
+  <joint name="rigid_18" type="fixed">
+    <origin rpy="0 0 0" xyz="0.00855 -0.000038 0.0115" />
+    <parent link="M90S5_1" />
+    <child link="HEADBASE_1" />
+  </joint>
+  <joint name="rigid_19" type="fixed">
+    <origin rpy="0 0 0" xyz="0.022178 -0.023395 -0.003496" />
+    <parent link="HEADBASE_1" />
+    <child link="PLATE_ULTRASONIC_1" />
+  </joint>
+  <joint name="rigid_20" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.037807 -0.028622 0.019875" />
+    <parent link="HEADBASE_1" />
+    <child link="HEADLID_1" />
+  </joint>
+  <joint name="pivot_21" type="continuous">
+    <origin rpy="0 0 0" xyz="-0.08725 -0.014267 0.018826" />
+    <parent link="loamcakev2_1" />
+    <child link="poleapoio1_1" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <joint name="pivot_22" type="continuous">
+    <origin rpy="0 0 0" xyz="-0.00575 -0.014267 0.018826" />
+    <parent link="loamcakev2_1" />
+    <child link="poleapoio2_1" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <joint name="pivot_23" type="continuous">
+    <origin rpy="0 0 0" xyz="-0.08725 0.143067 0.018826" />
+    <parent link="loamcakev2_1" />
+    <child link="poleapoioinverso2_1" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="pivot_24" type="continuous">
+    <origin rpy="0 0 0" xyz="-0.00575 0.143067 0.018826" />
+    <parent link="loamcakev2_1" />
+    <child link="poleapoio5_1" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="pivot_26" type="continuous">
+    <origin rpy="0 0 0" xyz="-0.02209 0 -0.02799" />
+    <parent link="poleapoio1_1" />
+    <child link="poleapoiolink4mm_2" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <joint name="pivot_28" type="continuous">
+    <origin rpy="0 0 0" xyz="0.022435 -0.005983 -0.027714" />
+    <parent link="poleapoio2_1" />
+    <child link="poleapoiolink1_1" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <joint name="pivot_30" type="continuous">
+    <origin rpy="0 0 0" xyz="0.022197 0.006 -0.027905" />
+    <parent link="poleapoio5_1" />
+    <child link="poleapoiolink4mm_1" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <joint name="pivot_32" type="continuous">
+    <origin rpy="0 0 0" xyz="-0.022173 0 -0.027925" />
+    <parent link="poleapoioinverso2_1" />
+    <child link="poleapoiolink1_2" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <joint name="rigid_33" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.064198 -0.025 -0.079096" />
+    <parent link="pole315cm_2" />
+    <child link="motor2_1" />
+  </joint>
+  <joint name="rigid_34" type="fixed">
+    <origin rpy="0 0 0" xyz="0.001292 0.01915 -0.007895" />
+    <parent link="motor2_1" />
+    <child link="basepneu2_1" />
+  </joint>
+  <joint name="rigid_35" type="fixed">
+    <origin rpy="0 0 0" xyz="0.001292 0.02535 -0.007895" />
+    <parent link="motor2_1" />
+    <child link="wheelHub1_1" />
+  </joint>
+  <joint name="pivot_36" type="continuous">
+    <origin rpy="0 0 0" xyz="0.022197 0 -0.027905" />
+    <parent link="poleapoio5_1" />
+    <child link="pole315cm_2" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="pivot_38" type="continuous">
+    <origin rpy="0 0 0" xyz="0 0.00665 0" />
+    <parent link="wheelHub1_1" />
+    <child link="pole4bearing71_2" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <joint name="rigid_39" type="fixed">
+    <origin rpy="0 0 0" xyz="-0.070738 0.025 -0.088335" />
+    <parent link="pole315cm_1" />
+    <child link="motor2_2" />
+  </joint>
+  <joint name="rigid_40" type="fixed">
+    <origin rpy="0 0 0" xyz="0.007901 -0.01915 0.001252" />
+    <parent link="motor2_2" />
+    <child link="basepneu1_1" />
+  </joint>
+  <joint name="rigid_41" type="fixed">
+    <origin rpy="0 0 0" xyz="0.007901 -0.02535 0.001252" />
+    <parent link="motor2_2" />
+    <child link="wheelHubV2_1" />
+  </joint>
+  <joint name="pivot_42" type="continuous">
+    <origin rpy="0 0 0" xyz="0.022435 0 -0.027714" />
+    <parent link="poleapoio2_1" />
+    <child link="pole315cm_1" />
+    <axis xyz="0 1 0" />
+  </joint>
+  <joint name="pivot_44" type="continuous">
+    <origin rpy="0 0 0" xyz="0 -0.00665 0" />
+    <parent link="wheelHubV2_1" />
+    <child link="pole4bearing71_1" />
+    <axis xyz="0 -1 0" />
+  </joint>
+  <gazebo reference="base_link">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="motherboardbracket_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="M90S4_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="M90S1_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="M90S2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="M90S3_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="mg90arm2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="mg90arm1_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="mg90arm4_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="mg90arm4_2">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole4inverso4_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole4_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole2inverso1_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="loamcakev2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="basecomponentesv2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="iMech_Gyro_tampa_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="M90S5_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="HEADBASE_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="PLATE_ULTRASONIC_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="HEADLID_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoio1_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoio2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoioinverso2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoio5_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoiolink4mm_2">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoiolink1_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoiolink4mm_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="poleapoiolink1_2">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="motor2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="basepneu2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="wheelHub1_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole315cm_2">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole4bearing71_2">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="motor2_2">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="basepneu1_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="wheelHubV2_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole315cm_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+  <gazebo reference="pole4bearing71_1">
+    <material>Gazebo/Silver</material>
+    <mu1>0.2</mu1>
+    <mu2>0.2</mu2>
+    <self_collide>true</self_collide>
+  </gazebo>
+</robot>
